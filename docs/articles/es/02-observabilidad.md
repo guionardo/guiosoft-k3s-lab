@@ -4,6 +4,48 @@ En la primera etapa de mi homelab Kubernetes, conseguir que los Pods estuvieran 
 
 Cuando algo se vuelve lento, ¿cómo descubro si el problema está en la aplicación, el clúster, el storage o una llamada downstream? El proyecto pasó entonces a trabajar con tres señales: métricas, logs y traces.
 
+## ¿Qué permite descubrir la observabilidad?
+
+Monitorizar un sistema permite seguir condiciones conocidas, como la disponibilidad, el uso de CPU y la tasa de errores. La observabilidad va más allá: es la capacidad de investigar el comportamiento interno del sistema a partir de las señales que produce, incluso cuando todavía se desconoce la causa de un problema.
+
+Imagina una API de pedidos que normalmente responde en 50 milisegundos y de repente tarda dos segundos. El proceso sigue en ejecución. ¿Cómo descubrir el motivo?
+
+| Señal | Qué representa | Cómo ayuda en este ejemplo |
+| --- | --- | --- |
+| Métricas | Mediciones numéricas agregadas a lo largo del tiempo | Muestran cuándo aumentó la latencia y cuántas peticiones se vieron afectadas. |
+| Logs | Registros de eventos con contexto | Pueden revelar un timeout o un error de conexión con la base de datos. |
+| Traces | Recorrido de una operación por los componentes del sistema | Muestran en qué etapa la petición consumió más tiempo. |
+
+Un trace se compone de spans, que representan operaciones individuales, como una llamada HTTP o una consulta a la base de datos. Un identificador común, el `trace_id`, permite relacionar spans de distintos servicios y localizar los logs asociados con esa petición.
+
+```mermaid
+sequenceDiagram
+    participant C as Cliente
+    participant A as API de pedidos
+    participant B as Base de datos
+    C->>A: HTTP
+    A->>B: Consulta
+    Note over B: Espera de 1,9 s
+    B-->>A: Resultado
+    A-->>C: Respuesta en 2 s
+```
+
+Estos tiempos son ilustrativos, no mediciones del homelab. Las tres señales se complementan: las métricas ayudan a identificar el alcance del problema, los logs aportan detalles y los traces permiten investigar el recorrido de una operación concreta. Ninguna garantiza por sí sola que se encuentre la causa raíz.
+
+### De la instrumentación a la investigación
+
+Instrumentar una aplicación significa añadir mecanismos para producir telemetría. Cada componente de la arquitectura de este artículo tiene una función:
+
+- **Prometheus:** recopila y almacena métricas y evalúa reglas de alerta. **Alertmanager** agrupa y encamina notificaciones.
+- **Grafana Alloy:** recopila y reenvía logs; **Loki** los almacena y permite consultarlos.
+- **OpenTelemetry:** proporciona APIs, SDKs y convenciones de instrumentación. El **OpenTelemetry Collector** recibe, procesa y reenvía telemetría; OTLP es el protocolo utilizado en este recorrido de las trazas.
+- **Tempo:** almacena trazas distribuidas y permite consultarlas.
+- **Grafana:** reúne consultas, visualizaciones y navegación entre las señales.
+
+Esta separación explica por qué instalar Grafana no basta: es necesario producir, recopilar, almacenar y correlacionar los datos que alimentan los dashboards.
+
+Para profundizar: [OpenTelemetry](https://opentelemetry.io/docs/concepts/), [Prometheus](https://prometheus.io/docs/introduction/overview/) y [documentación de Grafana](https://grafana.com/docs/).
+
 ## La arquitectura
 
 ```mermaid

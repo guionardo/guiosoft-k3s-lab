@@ -6,6 +6,32 @@ Build. Save to a tarball. Start a temporary Pod with a `hostPath` mount on the c
 
 It worked. And precisely because it worked, I took a long time to look at what it actually was.
 
+## From image to container: where does the registry fit?
+
+A container image is an artifact containing the filesystem and configuration needed to run an application. A container is a running instance of that image with its own execution state. The Open Container Initiative (OCI) defines standards for images, runtimes, and distribution, enabling interoperability between tools.
+
+An OCI image contains filesystem layers, configuration, and a manifest referencing those components by digest. A digest identifies content by its cryptographic hash; a tag such as `v1.0` or `latest` is a name that can be reassigned to different content. Pinning an image by digest helps reproduce exactly the selected version, provided its artifacts remain available.
+
+A **registry** is a service that stores and distributes images. Docker Hub is a public example, but a registry can also run within a private network. A client publishes the image with a push; the node runtime retrieves the required components with a pull, reusing existing layers where possible.
+
+In K3s, containerd is the runtime managing images and containers on nodes. Through the Container Runtime Interface (CRI), the kubelet asks the runtime to obtain the image and run containers according to the declared Pod.
+
+```mermaid
+flowchart LR
+    Code[Code and Dockerfile] --> Build[Image build]
+    Build -->|push| Registry[OCI registry]
+    Manifest[Kubernetes manifest] --> Kubelet
+    Kubelet --> Runtime[containerd]
+    Registry -->|pull| Runtime
+    Runtime --> Pod[Container in Pod]
+```
+
+The diagram represents a conceptual workflow. With `docker save`, an image is exported to a tar archive for offline transport; with `docker push`, it is published to a registry. Both are useful but address different needs. A registry separates the machine building the image from the machine running it without granting the publisher administrative access to the node runtime.
+
+This separation does not remove the need for authentication, authorization, TLS, or an image recovery strategy. In this homelab, the registry is treated as a reconstructable component, not the only copy of indispensable artifacts.
+
+References: [OCI Image Specification](https://github.com/opencontainers/image-spec), [OCI Distribution Specification](https://github.com/opencontainers/distribution-spec), [Kubernetes images](https://kubernetes.io/docs/concepts/containers/images/), and [containerd](https://containerd.io/).
+
 ## The ritual, step by step
 
 ```mermaid

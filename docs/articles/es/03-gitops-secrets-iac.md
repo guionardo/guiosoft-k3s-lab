@@ -4,6 +4,38 @@ Después de añadir aplicaciones y observabilidad a mi clúster K3s, una pregunt
 
 La siguiente etapa consistió en reducir las decisiones que existían únicamente en el estado actual de la máquina.
 
+## ¿Qué es GitOps y qué problema resuelve?
+
+Infrastructure as Code (IaC) es la práctica de representar la configuración de infraestructura en archivos que pueden versionarse, revisarse y aplicarse de forma reproducible. En lugar de depender de una secuencia de comandos recordada por el operador, el entorno cuenta con una descripción verificable.
+
+GitOps añade la reconciliación continua: el estado deseado se declara y versiona, y agentes automatizados observan el estado real e intentan ajustarlo al declarado. En Kubernetes, herramientas como Flux y Argo CD realizan esta tarea.
+
+Imagina un Deployment cuyo manifiesto en Git declara dos réplicas. Si alguien cambia manualmente el clúster a tres, aparece una divergencia denominada configuration drift. Cuando el controlador reconcilie ese recurso, podrá restaurar las dos réplicas declaradas, según la configuración de ownership y reconciliación.
+
+```mermaid
+flowchart LR
+    Git[Git: 2 replicas] --> Agent[Controlador GitOps]
+    Cluster[Cluster: 3 replicas] --> Agent
+    Agent --> Desired[Cluster: 2 replicas]
+    Desired --> Agent
+```
+
+Este ejemplo es ilustrativo. Más adelante, el artículo presenta una prueba real de drift en el laboratorio.
+
+### GitOps no es sinónimo de CI/CD
+
+La integración continua (CI) valida cambios, ejecuta pruebas y puede construir imágenes. La entrega continua (CD) prepara cambios para su publicación; el despliegue continuo automatiza su implantación. GitOps puede implementar parte de este flujo, pero su característica distintiva es mantener la relación entre el estado deseado versionado y el entorno en ejecución, incluso después del despliegue.
+
+En un flujo posible, CI construye una imagen, un cambio revisado en Git referencia esa imagen y Flux reconcilia el clúster. El pipeline no necesita acceso directo al clúster en este modelo pull-based.
+
+### ¿Y dónde quedan los secrets?
+
+La configuración declarativa no significa publicar contraseñas, tokens o claves en texto plano. Un Secret de Kubernetes organiza datos sensibles para que las aplicaciones los consuman, pero la codificación base64 por sí sola no es cifrado. SOPS permite cifrar valores sensibles en archivos versionados; age proporciona un mecanismo de cifrado con una identidad privada y un destinatario público. La clave privada debe estar protegida y poder recuperarse fuera de Git.
+
+El objetivo es reconstruir la configuración sin convertir el repositorio en un almacén de credenciales desprotegidas. Los datos persistentes, las claves y las dependencias externas siguen necesitando sus propias estrategias de recuperación.
+
+Referencias: [OpenGitOps](https://opengitops.dev/), [Flux](https://fluxcd.io/flux/), [SOPS](https://getsops.io/) y [age](https://age-encryption.org/).
+
 ## Tres capas, tres responsabilidades
 
 ```mermaid

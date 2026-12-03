@@ -4,6 +4,39 @@ After three Disaster Recovery rehearsals, I could rebuild the control plane, res
 
 I had a control-plane backup and a volume backup. **That did not mean I had a consistent system state.**
 
+## What makes a backup consistent?
+
+Integrity and consistency are different properties. A checksum can confirm that a file's bytes have not changed, but it does not demonstrate that the data represents a valid application state or that several files represent the same logical state.
+
+Imagine a store that records orders in a database and keeps their invoices on a separate volume. At 10:00 the invoices are backed up; at 10:05 a new order is recorded and its invoice is generated; at 10:10 the database is backed up. Restoring these two copies produces an order with a missing invoice. Both backups can be intact even though the combined state is inconsistent.
+
+```mermaid
+sequenceDiagram
+    participant F as Invoice volume
+    participant A as Application
+    participant D as Database
+    Note over F: 10:00 - backup
+    A->>D: 10:05 - record order
+    A->>F: 10:05 - write invoice
+    Note over D: 10:10 - backup
+    Note over F,D: Restore: order without invoice
+```
+
+This scenario is illustrative. In Kubernetes, the analogous problem involves the relationship between resources declared in the control plane and persistent application data.
+
+### Snapshots, WAL, and quiescing
+
+A snapshot records a data state for later recovery. Depending on the mechanism, it may represent a point in storage time or a capture performed over an interval. Copying files while an application is writing is not automatically equivalent to an atomic snapshot.
+
+- **Crash-consistent:** represents a recoverable state resembling an abrupt interruption, when the capture mechanism and application's guarantees permit such recovery.
+- **Application-consistent:** preserves the conditions necessary for an application to recover a valid logical state, for example through native backup mechanisms or coordinated writes.
+- **WAL (Write-Ahead Log):** a record of changes written before they are applied to the data; it can help recover operations after an interruption, depending on implementation guarantees.
+- **Quiesce:** temporarily place the components that write data (writers) in a state without new writes, waiting for graceful shutdown or another appropriate confirmation.
+
+A recovery set associates recovery artifacts, their identifiers, and their capture times. In this project, the strategy is to coordinate backups while the designated writers are stopped. This reduces the divergence window but does not demonstrate distributed atomicity or guarantee consistency of dependencies outside that scope.
+
+The capture window must not be confused with total downtime either: writers may resume after the backup has completed.
+
 ## Two correct backups can produce an incorrect restore
 
 ```mermaid

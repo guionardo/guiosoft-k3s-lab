@@ -4,6 +4,24 @@ Tenía backups de mi clúster Kubernetes. Entonces hice la pregunta que suele se
 
 La respuesta corta fue: no tan fácilmente como parecía. El ejercicio dejó de tratar sobre crear backups y pasó a tratar sobre producir un sistema ejecutable en otra máquina.
 
+## Backup, restore y Disaster Recovery no son lo mismo
+
+Un backup es una copia de datos o configuración destinada a la recuperación. Restore es la operación de recuperar esos artefactos. Disaster Recovery (DR) es la capacidad de restablecer servicios después de una interrupción grave, con procedimientos, recursos, dependencias y criterios de éxito definidos.
+
+Imagina una aplicación de pedidos en un servidor cuyo disco ha fallado. El backup de la base de datos puede estar intacto, pero todavía es necesario disponer de una máquina, instalar el runtime, recuperar credenciales, iniciar la aplicación y verificar que se puedan consultar los pedidos. Si alguna de esas dependencias no está disponible, recuperar los archivos no bastará para recuperar el servicio.
+
+| Etapa | Pregunta que debe responder |
+| --- | --- |
+| Backup | ¿Tengo una copia protegida y recuperable de los datos? |
+| Restore | ¿Puedo recuperar los datos y la configuración en el entorno de destino? |
+| Disaster Recovery | ¿Puedo restablecer la operación y verificar su funcionamiento? |
+
+En Kubernetes, esta distinción es especialmente importante. El control plane mantiene el estado y coordina el clúster; el datastore almacena ese estado. Los PersistentVolumes (PVs) representan almacenamiento utilizado por las aplicaciones. Las imágenes de contenedores, distribuidas en formatos como OCI (Open Container Initiative), contienen el software necesario para ejecutarlas. Recuperar el control plane no recupera automáticamente los archivos de los volúmenes, las imágenes ni las dependencias externas.
+
+Un rehearsal de DR es un ensayo controlado de recuperación. Permite descubrir dependencias olvidadas, probar procedimientos y verificar el sistema recuperado sin esperar un desastre real. El ejemplo de la aplicación de pedidos es ilustrativo; los ensayos descritos a continuación se realizaron en el homelab.
+
+Para profundizar: [componentes de Kubernetes](https://kubernetes.io/docs/concepts/overview/components/), [PersistentVolumes](https://kubernetes.io/docs/concepts/storage/persistent-volumes/) y [especificaciones OCI](https://opencontainers.org/).
+
 ## Dos niveles de recuperación
 
 ```mermaid

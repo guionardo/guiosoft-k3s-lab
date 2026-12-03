@@ -4,6 +4,31 @@ After successfully restoring my K3s cluster on a second machine, I could have en
 
 I started treating rehearsals not only as functional tests, but as measurable experiments.
 
+## RTO and RPO: how much time and data can we afford to lose?
+
+A recovery strategy must answer two different questions:
+
+- **Recovery Time Objective (RTO):** the target time for restoring a service after disruption.
+- **Recovery Point Objective (RPO):** the target for tolerable data loss, expressed as a time interval preceding the disruption.
+
+Imagine an orders application with a two-hour RTO and a 15-minute RPO. If a failure occurs at 10:00, the objective is to restore operations by 12:00 and recover a data state corresponding to at least 09:45.
+
+```mermaid
+flowchart LR
+    A[09:45: target recovery point] -->|RPO: 15 min| B[10:00: failure]
+    B -->|RTO: 2 hours| C[12:00: recovery deadline]
+```
+
+These values are hypothetical. A backup scheduled every 15 minutes does not itself guarantee that the RPO will be met: the artifact must be intact, available, and restorable. Likewise, a two-hour objective does not demonstrate that the service can be recovered within that time.
+
+### Objectives, measurements, and success criteria
+
+RTO and RPO are objectives defined according to service needs. In this article, **observed RTO** denotes the measured duration between T0 and T1 during a rehearsal, not a production availability commitment. A real incident may include additional stages such as detection, team mobilization, and hardware procurement.
+
+Measuring actual data loss would also require identifying the latest recoverable state and comparing it with the state before failure. Backup timestamps are useful evidence, but do not independently prove the consistency of recovered data.
+
+Before starting the test, we need to define what recovered means. In the homelab, the criterion is a verifiable set of recovered workloads and volumes with isolation controls preserved, not merely Kubernetes startup.
+
 ## The clock must start before the comfortable part
 
 T0 is recorded before K3s bootstrap on the DR target. Observed RTO includes bootstrap, scripts, waiting, operator intervention, and time spent investigating problems discovered during the process.

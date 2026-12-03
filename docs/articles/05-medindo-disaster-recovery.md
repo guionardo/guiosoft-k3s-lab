@@ -10,6 +10,31 @@ Mas essa frase esconde uma pergunta importante:
 
 Foi quando passei a tratar os rehearsals não apenas como testes funcionais, mas como experimentos mensuráveis.
 
+## RTO e RPO: quanto tempo e quantos dados podemos perder?
+
+Uma estratégia de recuperação precisa responder a duas perguntas diferentes:
+
+- **Recovery Time Objective (RTO):** objetivo de tempo para restabelecer um serviço após uma interrupção.
+- **Recovery Point Objective (RPO):** objetivo para a perda de dados tolerável, expressa como intervalo de tempo anterior à interrupção.
+
+Imagine uma aplicação de pedidos com RTO de duas horas e RPO de 15 minutos. Se uma falha ocorrer às 10h00, o objetivo é recuperar a operação até as 12h00 e recuperar um estado dos dados correspondente, no mínimo, às 9h45.
+
+```mermaid
+flowchart LR
+    A[09h45: ponto de recuperacao alvo] -->|RPO: 15 min| B[10h00: falha]
+    B -->|RTO: 2 horas| C[12h00: prazo de recuperacao]
+```
+
+Esses valores são hipotéticos. Um backup agendado a cada 15 minutos não garante, por si só, o cumprimento do RPO: o artefato precisa estar íntegro, disponível e restaurável. Da mesma forma, um objetivo de duas horas não demonstra que o serviço pode ser recuperado nesse prazo.
+
+### Objetivos, medições e critérios de sucesso
+
+RTO e RPO são objetivos definidos conforme a necessidade do serviço. Neste artigo, a expressão **RTO observado** designa a duração medida entre T0 e T1 durante um rehearsal, não um compromisso de disponibilidade em produção. Um incidente real pode incluir etapas adicionais, como detecção, acionamento da equipe e obtenção de hardware.
+
+Para medir a perda de dados efetiva, também seria necessário conhecer o último estado recuperável e compará-lo com o estado anterior à falha. Os timestamps dos backups são evidências úteis, mas não provam isoladamente a consistência dos dados recuperados.
+
+Antes de iniciar o teste, é preciso definir o que significa estar recuperado. No homelab, o critério é um conjunto verificável de workloads e volumes recuperados, com os controles de isolamento preservados, e não simplesmente a inicialização do Kubernetes.
+
 ## O cronômetro precisa começar antes da parte confortável
 
 É tentador medir apenas o trecho automatizado do restore. Eu preferi uma definição mais dura.

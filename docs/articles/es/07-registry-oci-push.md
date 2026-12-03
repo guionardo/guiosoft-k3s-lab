@@ -6,6 +6,32 @@ Construir. Guardar en un tarball. Levantar un Pod temporal con `hostPath` sobre 
 
 Funcionaba. Y fue justamente porque funcionaba que tardé tanto en mirar qué era realmente.
 
+## De la imagen al contenedor: ¿qué función cumple el registry?
+
+Una imagen de contenedor es un artefacto que reúne el sistema de archivos y la configuración necesarios para ejecutar una aplicación. Un contenedor es una instancia en ejecución de esa imagen, con su propio estado de ejecución. Open Container Initiative (OCI) define estándares para imágenes, ejecución y distribución, facilitando la interoperabilidad entre herramientas.
+
+Una imagen OCI contiene capas del sistema de archivos (layers), una configuración y un manifiesto que referencia esos componentes por digest. El digest identifica contenido mediante su hash criptográfico; una etiqueta, como `v1.0` o `latest`, es un nombre que puede pasar a apuntar a otro contenido. Fijar una imagen por digest ayuda a reproducir exactamente la versión seleccionada, siempre que sus artefactos sigan disponibles.
+
+Un **registry** es un servicio que almacena y distribuye imágenes. Docker Hub es un ejemplo público, pero un registry también puede funcionar dentro de una red privada. El cliente publica la imagen mediante push; el runtime del nodo recupera los componentes necesarios mediante pull, reutilizando las capas existentes cuando es posible.
+
+En K3s, containerd es el runtime que gestiona imágenes y contenedores en los nodos. Mediante Container Runtime Interface (CRI), el kubelet solicita al runtime obtener la imagen y ejecutar los contenedores según el Pod declarado.
+
+```mermaid
+flowchart LR
+    Code[Codigo y Dockerfile] --> Build[Construccion de imagen]
+    Build -->|push| Registry[Registry OCI]
+    Manifest[Manifiesto Kubernetes] --> Kubelet
+    Kubelet --> Runtime[containerd]
+    Registry -->|pull| Runtime
+    Runtime --> Pod[Contenedor en Pod]
+```
+
+El diagrama representa un flujo conceptual. Con `docker save`, la imagen se exporta a un archivo tar para transportarla offline; con `docker push`, se publica en un registry. Ambos son útiles, pero responden a necesidades distintas. Un registry separa la máquina que construye la imagen de la que la ejecuta sin conceder al publicador acceso administrativo al runtime del nodo.
+
+Esta separación no elimina la necesidad de autenticación, autorización, TLS ni una estrategia de recuperación de imágenes. En este homelab, el registry se trata como un componente reconstruible, no como la única copia de artefactos indispensables.
+
+Referencias: [OCI Image Specification](https://github.com/opencontainers/image-spec), [OCI Distribution Specification](https://github.com/opencontainers/distribution-spec), [imágenes en Kubernetes](https://kubernetes.io/docs/concepts/containers/images/) y [containerd](https://containerd.io/).
+
 ## El ritual, paso a paso
 
 ```mermaid

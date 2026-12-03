@@ -4,6 +4,24 @@ I had backups of my Kubernetes cluster. Then I asked the question that is usuall
 
 The short answer was: not as easily as it seemed. The exercise stopped being about creating backups and became about producing a runnable system on another machine.
 
+## Backup, restore, and Disaster Recovery are not the same thing
+
+A backup is a copy of data or configuration intended for recovery. Restore is the operation of recovering those artifacts. Disaster Recovery (DR) is the ability to restore services after a major disruption, with defined procedures, resources, dependencies, and success criteria.
+
+Imagine an orders application on a server whose disk has failed. Its database backup may be intact, but a machine must still be provisioned, the runtime installed, credentials recovered, the application started, and order retrieval verified. If any of those dependencies is unavailable, recovering files will not be enough to recover the service.
+
+| Stage | Question to answer |
+| --- | --- |
+| Backup | Do I have a protected, recoverable copy of the data? |
+| Restore | Can I recover the data and configuration in the target environment? |
+| Disaster Recovery | Can I restore operations and verify that they work? |
+
+In Kubernetes, this distinction is particularly important. The control plane maintains state and coordinates the cluster; the datastore stores that state. PersistentVolumes (PVs) represent storage used by applications. Container images, distributed in formats such as OCI (Open Container Initiative), contain the software needed to run them. Recovering the control plane does not automatically recover volume files, images, or external dependencies.
+
+A DR rehearsal is a controlled recovery exercise. It helps uncover forgotten dependencies, test procedures, and verify the recovered system without waiting for a real disaster. The orders application is an illustrative example; the rehearsals described below were performed in the homelab.
+
+Further reading: [Kubernetes components](https://kubernetes.io/docs/concepts/overview/components/), [PersistentVolumes](https://kubernetes.io/docs/concepts/storage/persistent-volumes/), and [OCI specifications](https://opencontainers.org/).
+
 ## Two recovery levels
 
 ```mermaid

@@ -10,6 +10,24 @@ A resposta curta foi: não tão facilmente quanto parecia.
 
 Essa talvez tenha sido a etapa mais valiosa do meu homelab K3s até agora, porque o exercício deixou de ser sobre criar backup e passou a ser sobre produzir um sistema executável em outra máquina.
 
+## Backup, restore e Disaster Recovery não são a mesma coisa
+
+Um backup é uma cópia de dados ou configuração destinada à recuperação. Restore é a operação de recuperar esses artefatos. Disaster Recovery (DR) é a capacidade de restabelecer serviços após uma interrupção grave, com procedimentos, recursos, dependências e critérios de sucesso definidos.
+
+Imagine uma aplicação de pedidos em um servidor cujo disco falhou. O backup do banco pode estar íntegro, mas ainda é necessário disponibilizar uma máquina, instalar o runtime, recuperar credenciais, iniciar a aplicação e verificar se os pedidos podem ser consultados. Se alguma dessas dependências estiver indisponível, recuperar os arquivos não será suficiente para recuperar o serviço.
+
+| Etapa | Pergunta que precisa responder |
+| --- | --- |
+| Backup | Tenho uma cópia recuperável e protegida dos dados? |
+| Restore | Consigo recuperar os dados e a configuração no ambiente de destino? |
+| Disaster Recovery | Consigo restabelecer a operação e verificar seu funcionamento? |
+
+No Kubernetes, essa distinção é especialmente importante. O control plane mantém o estado e coordena o cluster; o datastore armazena esse estado. Os PersistentVolumes (PVs) representam armazenamento utilizado pelas aplicações. As imagens de containers, distribuídas em formatos como OCI (Open Container Initiative), contêm o software necessário para executá-las. Recuperar o control plane não recupera automaticamente os arquivos dos volumes, as imagens ou as dependências externas.
+
+Um rehearsal de DR é um ensaio controlado de recuperação. Ele permite descobrir dependências esquecidas, testar procedimentos e verificar o sistema recuperado sem precisar esperar um desastre real. O exemplo da aplicação de pedidos é ilustrativo; os ensaios descritos a seguir são os realizados no homelab.
+
+Para aprofundamento: [componentes do Kubernetes](https://kubernetes.io/docs/concepts/overview/components/), [PersistentVolumes](https://kubernetes.io/docs/concepts/storage/persistent-volumes/) e [especificações OCI](https://opencontainers.org/).
+
 ## Dois níveis de recuperação
 
 Comecei separando o problema em duas partes.
