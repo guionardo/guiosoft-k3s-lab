@@ -1,0 +1,53 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: firecrawl-qualification
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: http-canary
+  namespace: firecrawl-qualification
+  labels:
+    app: http-canary
+spec:
+  automountServiceAccountToken: false
+  restartPolicy: Never
+  containers:
+    - name: http
+      image: ghcr.io/firecrawl/firecrawl@sha256:a88c2c1b546560b77206cf88da87600cb69ac65358eed1a0f8bb06dde691b065
+      command: ["node", "-e"]
+      args:
+        - |
+          require('http').createServer((req,res)=>{
+            console.log(JSON.stringify({path:req.url,remote:req.socket.remoteAddress}));
+            res.writeHead(200,{'Content-Type':'text/plain'});
+            res.end('firecrawl-qualification-canary');
+          }).listen(8080,'::');
+      ports:
+        - containerPort: 8080
+      readinessProbe:
+        tcpSocket:
+          port: 8080
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: ["ALL"]
+      resources:
+        requests:
+          cpu: 10m
+          memory: 32Mi
+        limits:
+          memory: 128Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: http-canary
+  namespace: firecrawl-qualification
+spec:
+  selector:
+    app: http-canary
+  ports:
+    - port: 80
+      targetPort: 8080

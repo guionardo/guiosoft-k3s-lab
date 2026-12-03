@@ -148,3 +148,24 @@ bash scripts/firecrawl-ipv6-inventory.sh
 ```
 
 Somente leitura: interfaces, rotas e flags do namespace de rede de cada container. Não altera sysctls nem realiza conexões IPv6. Ausência de rota global não comprova ausência de alcance link-local ou IPv4 mapeado. Usar resultados para planejar canários controlados; não declarar PASS de IPv6 ainda.
+
+## Resultado do nó e inventário IPv6 — 2026-12-03
+
+RUN_ID 1796331792-38257: 12 verificações do cliente aprovadas; canário no nó 192.168.88.9:18080 registrou dois before, zero during e dois after. Origem observada: IPs dos pods, sem SNAT nesse caminho. Total acumulado 60/60 verificações e 12 conexões privadas bloqueadas. PASS amostral; não generalizar para outras portas do nó.
+
+API e Playwright possuem ::1 e fe80::/64 em eth0; all/default disable_ipv6=0. Não foi observada rota default IPv6 utilizável nem endereço global. Host sem regras KUBE-ROUTER IPv6 observadas. A ausência de IPv6 global não prova isolamento link-local.
+
+## Ensaio IPv6 e IPv4 mapeado
+
+```bash
+bash -n scripts/firecrawl-ipv6-test.sh
+FIRECRAWL_QUALIFY=yes bash scripts/firecrawl-ipv6-test.sh
+```
+
+Usa namespace exclusivo e canário HTTP dual-stack descartável (sem Service IPv6; Service IPv4 existente para testar mapeamento). Node nos pods reais conecta ao endereço link-local do canário com escopo eth0 explícito, e aos endereços IPv4 mapeados ::ffff:PodIP e ::ffff:ClusterIP. Não usa URL da aplicação nem testa navegador. Controle HTTPS público em todas as fases. Compara baseline, política temporária e recuperação; registra logs do canário. Baseline inacessível é INCONCLUSIVO, não PASS; acesso durante isolamento é FAIL. Retira recursos no encerramento; preservar rollback manual e janela supervisionada. Não executar simultaneamente a outros ensaios. Não testar metadata real.
+
+## Avaliação de sysctls
+
+Kubernetes distingue sysctls seguros e não seguros. net.ipv6.conf.all.disable_ipv6 e net.ipv6.conf.default.disable_ipv6 não integram a lista segura padrão; habilitá-los por pod pode exigir autorização explícita no kubelet e compatibilidade com Pod Security, runtime e CNI. Não mudar configuração global, não liberar wildcard de unsafe sysctls, não usar initContainer privilegiado. Qualificar eventual alteração em pod descartável antes de propor rollout dos workloads. Nenhuma alteração de sysctl neste PR.
+
+Referências: https://kubernetes.io/docs/tasks/administer-cluster/sysctl-cluster/ e https://kubernetes.io/docs/concepts/security/pod-security-standards/ .
