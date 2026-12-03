@@ -1,0 +1,56 @@
+# Firecrawl — qualificação de isolamento de rede
+
+Estado: proposta para teste controlado, não ativada no Flux. ADR: [serviço privado](adr/ADR-firecrawl-private-service.md).
+
+## Baseline observado em 2026-12-03
+
+K3s v1.36.4+k3s1, nó único guiosoft-info (192.168.88.9), Debian 13, pod CIDR 10.42.0.0/16 (nó /24), service CIDR 10.43.0.0/16. Cinco Deployments Ready; nenhum NetworkPolicy no namespace firecrawl. 313 referências KUBE-ROUTER no iptables IPv4, zero no IPv6; host possui rotas link-local IPv6, sem rota global observada. Flux Ready na revisão cb9bbe0. Isso demonstra presença de regras, não enforcement dos fluxos novos.
+
+Imagens declaradas e reportadas correspondem aos manifests por digest; versão semântica ainda não determinada. POST /v1/scrape via HTTP LAN para https://example.com/ já retornou sucesso. HTTPS apresenta certificado padrão Traefik; não desabilitar validação TLS.
+
+## Proposta
+
+Arquivo independente `kubernetes/qualification/firecrawl/networkpolicy.yaml`, intencionalmente fora do Kustomization ativo. Seis políticas: default deny, API, Playwright e uma por serviço de dados. Usamos seletores confirmados no runtime para DNS e Traefik; as dependências internas são autorizadas por app e porta. API e Playwright podem iniciar TCP 80/443 para IPv4 fora dos blocos especiais excluídos. DNS TCP/UDP 53 somente CoreDNS. Nenhuma permissão IPv6 explícita. PostgreSQL, Redis e RabbitMQ não iniciam conexões.
+
+Permissões são aditivas. A lista de exclusões não representa garantia universal de endereço público: inventariar redes roteadas adicionais, NAT, proxies e exceções do CNI. Não liberar CIDRs inteiros de pods/services para contornar falhas. A API ainda pode alcançar dependências permitidas e o próprio nó/loopback podem escapar de NetworkPolicy. Não afirmar mitigação completa de SSRF. DNS rebinding, redirects, sub-recursos e IPv6 link-local exigem testes e possivelmente controles adicionais no processo ou gateway de saída.
+
+## Ensaio supervisionado
+
+Executar em janela de manutenção; preservar acesso administrativo independente. Não executar se houver políticas concorrentes no namespace ou se o contexto não for o esperado. Não recriar pods/Deployments: os dados são efêmeros. Registrar baseline, estado do Flux, health e smoke test antes e depois.
+
+```bash
+kubectl config current-context
+kubectl -n firecrawl get networkpolicy
+kubectl -n firecrawl get deploy,pods
+kubectl apply --dry-run=server -f kubernetes/qualification/firecrawl/networkpolicy.yaml
+kubectl diff -f kubernetes/qualification/firecrawl/networkpolicy.yaml
+```
+
+O diff deve conter exclusivamente seis NetworkPolicies novas (exit code 1 significa diferenças). Antes do apply confirmar que os seis nomes não existem. Preparar rollback em terminal separado:
+
+```bash
+kubectl delete -f kubernetes/qualification/firecrawl/networkpolicy.yaml --ignore-not-found
+```
+
+Aplicar somente após revisão:
+
+```bash
+kubectl apply -f kubernetes/qualification/firecrawl/networkpolicy.yaml
+kubectl -n firecrawl get networkpolicy
+kubectl -n firecrawl get deploy,pods
+bash scripts/firecrawl-security-smoke.sh
+```
+
+Em caso de falha, rollback imediatamente e repetir smoke test; não ampliar permissões indiscriminadamente. A aplicação multiobjeto não é atômica. Durante o teste pode ocorrer interrupção transitória. O Flux não gerencia este arquivo candidato. Após o ensaio, remover as políticas candidatas mesmo em caso de sucesso, conferir recuperação e só então promover em PR separado para GitOps. Não confundir Ready de probes TCP com funcionamento da extração.
+
+## Evidências necessárias antes da promoção
+
+- Smoke test positivo antes/depois; testar também caminho de navegador efetivamente utilizado, verificar logs sanitizados e saúde das dependências.
+- Usar canários HTTP próprios, sem dados sensíveis, em namespace separado e LAN de teste. Confirmar alcance antes da política a partir de origens representativas e ausência de conexões depois (logs do canário e captura/contadores de rede). Testar API e Playwright separadamente; uma extração bem-sucedida não demonstra que ambos os motores foram exercitados. Não consultar serviços reais de metadata, bancos ou APIs administrativas.
+- Testar destino privado direto, nomes DNS controlados resolvendo para canário privado, redirect público para canário privado, DNS rebinding controlado, sub-recursos do navegador. Controlar cache e TTL; evidência deve demonstrar que a tentativa chegou ao ponto de resolução/conexão. Erro/timeout por si só é inconclusivo.
+- Inspecionar rotas e endereços IPv6 dentro dos namespaces de rede dos pods; verificar link-local com canário controlado se houver alcance. Não confundir ausência de IPv6 global com bloqueio IPv6. Não modificar sysctls do host sem revisão separada.
+- Verificar exceções relativas ao nó, loopback, NAT, IPs públicos roteados internamente, proxies e acesso a dependências permitidas. Se não houver cobertura, registrar falha ou inconclusivo e manter fallback desabilitado.
+- Confirmar bloqueio público fora da LAN e acesso local pelo Traefik. Identificar versão/digest API e Playwright e mecanismos internos de validação de destino da versão implantada.
+- Registrar resultado de cada cenário, origem, destino controlado, evidência, duração e status PASS/FAIL/INCONCLUSIVO. Não publicar credenciais ou payloads sensíveis.
+
+O script de smoke test não testa SSRF. Benchmark ATS e autorização de fallback permanecem na issue JobScout #18. Não habilitar fallback com base neste PR.
