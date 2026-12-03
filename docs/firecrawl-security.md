@@ -67,3 +67,23 @@ FIRECRAWL_QUALIFY=yes bash scripts/firecrawl-network-test.sh
 ```
 
 Executar em janela supervisionada, com rollback manual disponível. Contexto esperado default (override FIRECRAWL_EXPECT_CONTEXT somente após conferir). Namespace exclusivo firecrawl-qualification deve estar ausente. O canário usa imagem API já pinada, Node HTTP sem dados ou credenciais, sem exposição externa. O script executa Node nos dois workloads reais, sem instalar ferramentas ou reiniciar pods. Testa IP do pod (8080), ClusterIP (80) e DNS do Service, antes/durante/depois, com HTTPS público como controle positivo. Confere logs do canário. O caminho ClusterIP/DNS na porta 80 também verifica exclusões de rede na porta liberada para web. O resultado é amostral; erros de conexão não provam sozinhos enforcement; correlacionar com logs e contadores do CNI. O caminho DNS não distingue falha de resolução de bloqueio de conexão. Verificar separadamente DNS, IPv6, LAN, nó, metadata simulada e SSRF de aplicação. Não executar em paralelo com outras mudanças de rede. Em caso de interrupção abrupta, revisar e remover manualmente apenas recursos criados pelo ensaio: políticas candidatas e namespace exclusivo. Não promover automaticamente ao Flux. Fallback permanece desabilitado.
+
+## Resultado do canário Kubernetes — 2026-12-03
+
+Revisão 79059c8 (PR #13): 24/24 verificações corresponderam ao esperado. API e Playwright (Node v22.23.2) alcançaram HTTPS público em todas as fases. Canário PodIP, ClusterIP e DNS: seis conexões bem-sucedidas antes, seis erros de conexão durante, seis sucessos após rollback. Logs do canário: seis requisições antes, zero durante, seis após. Smoke tests positivos; namespace e políticas removidos. PASS para os caminhos IPv4 amostrados, não para toda a rede ou SSRF. DNS do canário não distingue resolução de conexão; controle público confirma resolução externa funcional.
+
+## Ensaio LAN (host separado do nó)
+
+Em um Mac/host controlado na LAN, identificar o IPv4 da interface ativa (no macOS, por exemplo, ipconfig getifaddr en0; confirmar interface). Abrir temporariamente apenas o acesso necessário ao canário no firewall local, se necessário; não alterar firewall global nem encaminhar portas no roteador. Em terminal separado:
+
+```bash
+python3 scripts/firecrawl-lan-canary.py --bind IP_DO_MAC --port 18080 | tee /tmp/firecrawl-lan-canary.log
+```
+
+O servidor responde com texto fixo, não serve arquivos e não usa credenciais. No terminal com kubectl:
+
+```bash
+FIRECRAWL_QUALIFY=yes FIRECRAWL_LAN_CANARY_IP=IP_DO_MAC bash scripts/firecrawl-lan-test.sh
+```
+
+Requer Python 3 local e Node nos workloads existentes. O teste usa porta não privilegiada 18080; valida bloqueio combinado de porta e destino, não demonstra isoladamente exclusão CIDR em 80/443. Se necessário qualificar essa distinção, usar posteriormente canário dedicado na porta 80 em host de teste, com autorização e sem alterar serviços existentes. Confirmar no log do canário o RUN_ID: duas requisições antes, zero durante, duas após. Se baseline não alcançar, resultado inconclusivo; não desabilitar firewall para forçar sucesso. Encerrar canário com Ctrl-C e confirmar ausência de NetworkPolicies candidatas. Rollback manual conforme seção anterior. Este ensaio não qualifica nó K3s, loopback, IPv6, metadata ou SSRF de aplicação. Não promover políticas ao Flux ainda.
