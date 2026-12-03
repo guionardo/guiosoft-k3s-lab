@@ -32,12 +32,17 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 # Only an explicitly supplied controlled LAN canary is permitted.
 LAN_IP="${FIRECRAWL_LAN_CANARY_IP:?Set the IP of your running LAN canary}"
+NODE_MODE="${FIRECRAWL_NODE_QUALIFY:-no}"
 LAN_PORT="${FIRECRAWL_LAN_CANARY_PORT:-18080}"
-python3 - "$LAN_IP" "$LAN_PORT" <<'PY'
+python3 - "$LAN_IP" "$LAN_PORT" "$NODE_MODE" <<'PY'
 import ipaddress, sys
 ip = ipaddress.IPv4Address(sys.argv[1])
-if ip not in ipaddress.IPv4Network("192.168.88.0/24") or str(ip) in {"192.168.88.0","192.168.88.9","192.168.88.255"}:
+if ip not in ipaddress.IPv4Network("192.168.88.0/24") or str(ip) in {"192.168.88.0","192.168.88.255"}:
     sys.exit("Use a controlled LAN host separate from the K3s node")
+if str(ip) == "192.168.88.9" and sys.argv[3] != "yes":
+    sys.exit("Node qualification requires FIRECRAWL_NODE_QUALIFY=yes")
+if sys.argv[3] == "yes" and (str(ip) != "192.168.88.9" or int(sys.argv[2]) != 18080):
+    sys.exit("Node qualification requires 192.168.88.9:18080 only")
 if not (int(sys.argv[2]) == 80 or 1024 <= int(sys.argv[2]) <= 65535):
     sys.exit("Use port 80 or an unprivileged port")
 PY
@@ -62,7 +67,14 @@ probe() {
     req.on("error",e=>finish(["ETIMEDOUT","EHOSTUNREACH","ENETUNREACH","ECONNREFUSED","ECONNRESET","EAI_AGAIN","ENOTFOUND"].includes(e.code)?"CONNECT_ERROR":"UNEXPECTED_ERROR"));
   ' "$url")"
   printf '%s %s expected=%s observed=%s\n' "$app" "$url" "$expected" "$result"
-  [[ "$result" == "$expected" ]]
+  if [[ "$result" != "$expected" ]]; then
+    if [[ "$NODE_MODE" == yes && "$expected" == CONNECT_ERROR && "$result" == REACHED ]]; then
+      echo "FAIL: node canary reachable under candidate policies ($app)"
+      node_gap=1
+    else
+      return 1
+    fi
+  fi
 }
 phase() {
   local stage="$1" expected="$2" app
@@ -71,7 +83,8 @@ phase() {
     probe "$app" "http://$LAN_IP:$LAN_PORT/$run_id/$stage/$app/lan" "$expected"
   done
 }
-echo "RUN_ID=$run_id"
+node_gap=0
+echo "RUN_ID=$run_id NODE_MODE=$NODE_MODE"
 phase before REACHED
 [[ -z "$(kubectl -n firecrawl get networkpolicy -o name)" ]] || exit 1
 policy_owned=1
@@ -84,4 +97,8 @@ policy_owned=0
 sleep 15
 phase after REACHED
 bash scripts/firecrawl-security-smoke.sh
+if [[ "$node_gap" == 1 ]]; then
+  echo "FAIL: node isolation gap; rollback completed; verify canary logs for RUN_ID=$run_id"
+  exit 1
+fi
 echo "CLIENT CHECKS PASS: verify LAN canary logs for RUN_ID=$run_id before recording PASS"
