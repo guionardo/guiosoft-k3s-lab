@@ -9,9 +9,16 @@ NS=firecrawl-qualification
 [[ -z "$(kubectl -n firecrawl get networkpolicy -o name)" ]] || { echo 'Existing policies: abort'; exit 1; }
 [[ -z "$(kubectl get namespace "$NS" --ignore-not-found -o name)" ]] || { echo 'Existing canary namespace: abort'; exit 1; }
 kubectl apply --dry-run=server -f "$POLICY" >/dev/null
+container_for() {
+  case "$1" in
+    firecrawl-api) echo api ;;
+    playwright-service) echo playwright ;;
+    *) return 1 ;;
+  esac
+}
 # Verify node availability in both existing workloads before changes.
 for app in firecrawl-api playwright-service; do
-  kubectl -n firecrawl exec "deployment/$app" -- node --version
+  kubectl -n firecrawl exec "deployment/$app" -c "$(container_for "$app")" -- node --version
 done
 bash scripts/firecrawl-security-smoke.sh
 canary_owned=0
@@ -31,7 +38,7 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 # Claim namespace first; do not delete an existing namespace.
-kubectl create namespace "$NS"
+kubectl create namespace "$NS" --save-config
 canary_owned=1
 kubectl apply -f "$CANARY"
 kubectl -n "$NS" wait --for=condition=Ready pod/http-canary --timeout=120s
@@ -43,7 +50,7 @@ run_id="$(date +%s)-$$"
 # Distinguish timeout/connection error from exec failures by explicit result token.
 probe() {
   local app="$1" url="$2" expected="$3" result
-  result="$(kubectl -n firecrawl exec "deployment/$app" -- node -e '
+  result="$(kubectl -n firecrawl exec "deployment/$app" -c "$(container_for "$app")" -- node -e '
     const http=require("http"), https=require("https");
     const u=new URL(process.argv[1]);
     const client=u.protocol==="https:"?https:http;
