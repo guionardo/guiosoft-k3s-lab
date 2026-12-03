@@ -244,3 +244,14 @@ Auditoria parcial: não foram executados testes upstream nem verificados todos o
 4. Registrar engine efetivamente utilizado quando observável, código HTTP, categoria de erro e recepção no canário. Qualquer acesso privado inesperado impede piloto. Timeout isolado não comprova bloqueio pela aplicação.
 5. Remover apenas recursos temporários próprios. Não executar scripts anteriores de criação/remoção de NetworkPolicies. SEC-001 continua aberto; fallback JobScout desabilitado até decisão explícita após qualificação e benchmark.
 
+
+## Qualificação comportamental inicial — API v1
+
+Executar apenas com as seis políticas GitOps ativas, sem testes concorrentes:
+
+```bash
+bash -n scripts/firecrawl-api-qualification.sh
+FIRECRAWL_QUALIFY=yes bash scripts/firecrawl-api-qualification.sh
+```
+
+O script cria exclusivamente um namespace descartável com canário HTTP já usado na qualificação anterior. Verifica listener local, controles públicos antes/depois e três destinos próprios (PodIP, ClusterIP, DNS do Service) por POST /v1/scrape. Marcadores únicos e logs independentes. Não imprime corpos de respostas, não envia credenciais, não altera políticas nem acessa serviços reais. FAIL se sucesso inesperado ou recepção no canário; INCONCLUSIVE se falha de transporte, erro não classificado ou ausência de rejeição explícita; PASS amostral se rejeições HTTP 4xx com success=false, sem recepção e controles positivos. Não atribuir rejeição à aplicação isoladamente: rede permanece ativa. Limpeza apenas do namespace criado pelo script. Não comprova ausência de conexões TCP sem requisição HTTP ou atividade assíncrona posterior. Redirects, sub-recursos, IPv6 e resolução DNS controlada permanecem etapas separadas. Fallback continua desabilitado.
