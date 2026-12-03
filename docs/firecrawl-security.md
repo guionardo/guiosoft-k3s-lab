@@ -1,6 +1,6 @@
 # Firecrawl — qualificação de isolamento de rede
 
-Estado: proposta para teste controlado, não ativada no Flux. ADR: [serviço privado](adr/ADR-firecrawl-private-service.md).
+Estado: promoção das políticas IPv4 proposta neste PR; SEC-001 aberto, qualificação SSRF pendente. ADR: [serviço privado](adr/ADR-firecrawl-private-service.md).
 
 ## Baseline observado em 2026-12-03
 
@@ -169,3 +169,23 @@ Usa namespace exclusivo e canário HTTP dual-stack descartável (sem Service IPv
 Kubernetes distingue sysctls seguros e não seguros. net.ipv6.conf.all.disable_ipv6 e net.ipv6.conf.default.disable_ipv6 não integram a lista segura padrão; habilitá-los por pod pode exigir autorização explícita no kubelet e compatibilidade com Pod Security, runtime e CNI. Não mudar configuração global, não liberar wildcard de unsafe sysctls, não usar initContainer privilegiado. Qualificar eventual alteração em pod descartável antes de propor rollout dos workloads. Nenhuma alteração de sysctl neste PR.
 
 Referências: https://kubernetes.io/docs/tasks/administer-cluster/sysctl-cluster/ e https://kubernetes.io/docs/concepts/security/pod-security-standards/ .
+
+## Resultado IPv6 — 2026-12-03
+
+RUN_ID 1796332158-42383: 22/24 verificações com resultado esperado; quatro caminhos IPv4 mapeados bloqueados, duas conexões IPv6 link-local permitidas durante isolamento, corroboradas pelos logs do canário. Smoke test positivo, rollback das seis políticas e remoção do namespace confirmados. Total acumulado 82/84. SEC-001 permanece FAIL na camada de rede. Não foi demonstrada exploração por URL da aplicação.
+
+## Promoção IPv4 e operação após merge
+
+Conforme revisão do ADR, o conjunto de seis políticas é promovido sem alterar nenhum spec. Apenas label de qualificação muda para ipv4-qualified. A cópia candidata permanece para laboratório; não executar scripts que criam/removem políticas no namespace ativo. Instruções anteriores de não promover foram superadas exclusivamente para o conjunto IPv4; o gate SSRF e a decisão de fallback continuam pendentes.
+
+Antes do merge: confirmar ausência de políticas concorrentes, Flux Ready, cinco deployments Ready, smoke test e revisar build/dry-run. 
+
+```bash
+kubectl -n firecrawl get networkpolicy
+kubectl kustomize kubernetes/apps/firecrawl | kubectl apply --dry-run=server -f -
+bash scripts/firecrawl-security-smoke.sh
+```
+
+Depois do merge, aguardar reconciliação ou solicitar por CLI Flux (se instalado). Alternativamente, anotar GitRepository e depois Kustomization por kubectl e observar status/applied revision antes de validar. Confirmar seis políticas, cinco deployments Ready, smoke test e logs sanitizados. Probes TCP não demonstram todas as dependências; observar jobs e MCP durante uso normal. Não reiniciar pods para teste, pois dados são efêmeros.
+
+Rollback GitOps: reverter o commit de merge deste PR ou remover exclusivamente a referência a networkpolicy.yaml do Kustomization por PR, reconciliar e verificar prune das seis políticas. Em incidente urgente, suspender a Kustomization firecrawl antes da remoção manual (somente as seis políticas deste PR), corrigir Git e retomar a reconciliação. Não remover políticas manualmente com Flux ativo esperando que permaneçam ausentes. Não executar scripts de qualificação temporária com políticas ativas. Manter fallback JobScout desabilitado.
