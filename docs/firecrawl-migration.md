@@ -2,6 +2,8 @@
 
 ## Estado atual
 
+**Atualização de arquitetura (2026-12-03):** Firecrawl é exclusivamente privado, com acesso pela LAN e eventual VPN futura. A exposição pública via Cloudflare Access descrita nas etapas históricas abaixo foi substituída pelo bloqueio público em 2026-09-14. Consulte o [ADR Firecrawl privado](adr/ADR-firecrawl-private-service.md) para a decisão vigente e os critérios pendentes de isolamento de saída. Os resultados históricos não comprovam a segurança atual do runtime.
+
 Firecrawl é o primeiro workload real escolhido para migração. O cutover para K3s foi concluído e a versão Kubernetes está atendendo o serviço, protegida por Cloudflare Access. O Docker Compose antigo está parado; seus containers e volumes permanecem preservados somente para rollback até o encerramento explícito da janela de observação.
 
 Componentes observados no runtime Docker original:
