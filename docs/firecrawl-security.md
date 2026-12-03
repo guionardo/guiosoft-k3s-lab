@@ -54,3 +54,16 @@ Em caso de falha, rollback imediatamente e repetir smoke test; não ampliar perm
 - Registrar resultado de cada cenário, origem, destino controlado, evidência, duração e status PASS/FAIL/INCONCLUSIVO. Não publicar credenciais ou payloads sensíveis.
 
 O script de smoke test não testa SSRF. Benchmark ATS e autorização de fallback permanecem na issue JobScout #18. Não habilitar fallback com base neste PR.
+
+## Ensaio funcional registrado — 2026-12-03
+
+Revisão 5c274e6: dry-run server-side e diff aprovados para seis políticas. Aplicação temporária: cinco Deployments Ready, nenhum restart adicional, smoke test antes/durante/após rollback com 958 caracteres Markdown e 1516 HTML. Seis políticas removidas; namespace sem políticas residuais. Resultado funcional PASS; enforcement ainda não comprovado (inclusive possível cache).
+
+## Ensaio automatizado de conectividade IPv4
+
+```bash
+bash -n scripts/firecrawl-network-test.sh
+FIRECRAWL_QUALIFY=yes bash scripts/firecrawl-network-test.sh
+```
+
+Executar em janela supervisionada, com rollback manual disponível. Contexto esperado default (override FIRECRAWL_EXPECT_CONTEXT somente após conferir). Namespace exclusivo firecrawl-qualification deve estar ausente. O canário usa imagem API já pinada, Node HTTP sem dados ou credenciais, sem exposição externa. O script executa Node nos dois workloads reais, sem instalar ferramentas ou reiniciar pods. Testa IP do pod (8080), ClusterIP (80) e DNS do Service, antes/durante/depois, com HTTPS público como controle positivo. Confere logs do canário. O caminho ClusterIP/DNS na porta 80 também verifica exclusões de rede na porta liberada para web. O resultado é amostral; erros de conexão não provam sozinhos enforcement; correlacionar com logs e contadores do CNI. O caminho DNS não distingue falha de resolução de bloqueio de conexão. Verificar separadamente DNS, IPv6, LAN, nó, metadata simulada e SSRF de aplicação. Não executar em paralelo com outras mudanças de rede. Em caso de interrupção abrupta, revisar e remover manualmente apenas recursos criados pelo ensaio: políticas candidatas e namespace exclusivo. Não promover automaticamente ao Flux. Fallback permanece desabilitado.
