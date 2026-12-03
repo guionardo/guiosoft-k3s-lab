@@ -340,6 +340,53 @@
           "identidad"
         ]
       }
+    },
+    {
+      "order": 9,
+      "translationKey": "homelab-firecrawl",
+      "sources": {
+        "pt": "09-firecrawl-self-hosted-k3s.md",
+        "en": "en/09-firecrawl-self-hosted-k3s.md",
+        "es": "es/09-firecrawl-self-hosted-k3s.md"
+      },
+      "siteFiles": {
+        "pt": "firecrawl-self-hosted-k3s.pt.md",
+        "en": "firecrawl-self-hosted-k3s.en.md",
+        "es": "firecrawl-self-hosted-k3s.es.md"
+      },
+      "slugs": {
+        "pt": "firecrawl-self-hosted-k3s",
+        "en": "firecrawl-self-hosted-k3s",
+        "es": "firecrawl-self-hosted-k3s"
+      },
+      "descriptions": {
+        "pt": "Como migrei uma stack de scraping para Kubernetes, resolvi uma corrida de startup e delimitei seu acesso à rede local.",
+        "en": "Migrating a scraping stack to Kubernetes, resolving a startup race, and restricting access to the local network.",
+        "es": "Migración de una stack de scraping a Kubernetes, resolución de una carrera de arranque y acceso limitado a la red local."
+      },
+      "tags": {
+        "pt": [
+          "kubernetes",
+          "homelab",
+          "gitops",
+          "firecrawl",
+          "ai"
+        ],
+        "en": [
+          "kubernetes",
+          "homelab",
+          "gitops",
+          "firecrawl",
+          "ai"
+        ],
+        "es": [
+          "kubernetes",
+          "homelab",
+          "gitops",
+          "firecrawl",
+          "ai"
+        ]
+      }
     }
   ]
 }
