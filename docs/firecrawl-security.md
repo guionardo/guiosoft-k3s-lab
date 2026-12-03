@@ -213,3 +213,34 @@ sudo k3s crictl inspecti IMAGE_ID | jq '{id:.status.id,repoDigests:.status.repoD
 ```
 
 Para cada revisão comprovada, auditar validação de destinos e resolução DNS, proteção no momento de conexão, redirects, caminhos alternativos de scraping e requisições do navegador. A configuração efetiva de controles deve ser verificada sem coletar segredos. Testes de aplicação somente contra canários próprios e fontes públicas autorizadas, sem acessar serviços administrativos ou metadata reais; não remover as políticas ativas. Separar bloqueio da aplicação de bloqueio da rede e resultados inconclusivos. Antes de fallback, registrar benchmark ATS e evidências dos gates do ADR.
+
+
+## Auditoria estática da aplicação — 2026-12-03
+
+API: BUILD_SHA declarado 1313ddb495ef3ee36620d7c83033cc241b56a347, revisão localizada upstream. Imagens criadas em 2026-08-06 (API) e 2026-08-03 (Playwright), sem labels OCI. Playwright package 1.0.0 não identifica release upstream. Artefatos extraídos do runtime e hashes registrados na sessão:
+
+- playwright-api.ts: 8c962a7e2baa7d5482263d3ff91b08a4a458d17ad2e596781f5eb23405ff671b
+- playwright-api.js: 7147d9c0188fa23f161d6cd79d6bc5bc07244247b35d504361b9d7e2f1df7ac5
+- playwright-package.json: cd481a4cf140b97019793950cba4b8b9ec7fcc2a08e9f9d1fafb1561abaf0158
+- BUILD_SHA: 9c6b9d5879db6d8894eb89d29982a84e814bce34337300e7b2a5fb71ab608260
+
+Configuração observada via exec em ambos os containers: ALLOW_LOCAL_WEBHOOKS=false, proxy externo e credenciais ausentes, BLOCK_MEDIA=false. Não é prova de todos os caminhos de execução.
+
+Playwright: auditoria anterior dos artefatos identifica validação de URL e DNS, classificação de IP, interceptação de requisições, service workers bloqueados e proxy SSRF interno. APP-001: opção de destinos locais desativada na configuração observada. APP-002: vinculação da resolução ao socket efetivo não comprovada no navegador. APP-003: Chromium sem sandbox. APP-004: registro de headers potencialmente sensíveis. APP-005: opção de ignorar TLS. Não enviar credenciais, cookies, headers sensíveis ou solicitar bypass TLS no JobScout.
+
+API: revisão upstream examinada:
+- [validateUrl.ts](https://github.com/firecrawl/firecrawl/blob/1313ddb495ef3ee36620d7c83033cc241b56a347/apps/api/src/lib/validateUrl.ts): HTTP/HTTPS; resolveRedirects usa dispatcher seguro e TLS padrão, mas retorna URL inicial se tentativas falharem. Não constitui validação universal.
+- [safeFetch.ts](https://github.com/firecrawl/firecrawl/blob/1313ddb495ef3ee36620d7c83033cc241b56a347/apps/api/src/scraper/scrapeURL/engines/utils/safeFetch.ts): agente Undici com classificação do endereço remoto do socket no evento connect; destrói socket não unicast quando destinos locais não autorizados. Interceptor de redirects e variantes com/sem cookies. Controle no socket é complementar ao DNS, mas ordem efetiva, reuso de conexões e cobertura de todos os engines não comprovados. Não declarar proteção integral contra rebinding.
+- [ip-restriction.ts](https://github.com/firecrawl/firecrawl/blob/1313ddb495ef3ee36620d7c83033cc241b56a347/apps/api/src/lib/ip-restriction.ts): allowlist de clientes por equipe, não filtro de destinos.
+- [validateUrl.test.ts](https://github.com/firecrawl/firecrawl/blob/1313ddb495ef3ee36620d7c83033cc241b56a347/apps/api/src/lib/validateUrl.test.ts): testes de comparação de domínio e deduplicação; não evidência de cobertura SSRF.
+
+Auditoria parcial: não foram executados testes upstream nem verificados todos os engines ou dependências. BUILD_SHA é declaração do artefato, não atestação independente de build reproduzível.
+
+### Plano de qualificação comportamental (sem alterar políticas ativas)
+
+1. Confirmar smoke positivo e seis políticas ativas; namespace temporário exclusivo e canários próprios, sem credenciais, sem serviços administrativos e sem metadata real.
+2. Usar marcadores únicos e logs independentes para distinguir rejeição explícita pela aplicação, bloqueio pela rede e ausência de evidência. Controle positivo público autorizado antes e depois; evitar cache conforme contrato verificado da API.
+3. Exercitar destinos privados e especiais simulados, redirecionamentos e sub-recursos por fixtures próprias. Qualificar resolução DNS controlada e comportamento do navegador separadamente. Não expor infraestrutura interna nem desativar controles para obter resultado positivo. Se não houver fixture adequada, registrar inconclusivo.
+4. Registrar engine efetivamente utilizado quando observável, código HTTP, categoria de erro e recepção no canário. Qualquer acesso privado inesperado impede piloto. Timeout isolado não comprova bloqueio pela aplicação.
+5. Remover apenas recursos temporários próprios. Não executar scripts anteriores de criação/remoção de NetworkPolicies. SEC-001 continua aberto; fallback JobScout desabilitado até decisão explícita após qualificação e benchmark.
+
