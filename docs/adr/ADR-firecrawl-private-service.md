@@ -1,7 +1,7 @@
 # ADR — Firecrawl como serviço privado do homelab
 
 - Data: 2026-12-03
-- Estado: aceito (decisão de arquitetura); qualificação de segurança pendente
+- Estado: aceito; promoção IPv4 aprovada, qualificação SSRF pendente
 - Escopo: Firecrawl no K3s, clientes OpenCode/MCP e JobScout
 
 ## Contexto
@@ -40,9 +40,17 @@ O sucesso da API comprova compatibilidade funcional do endpoint para o payload t
 
 ## Consequências
 
-Não instalar VPN ou cert-manager neste momento. A definição de política de rede e os testes ativos exigem qualificação do ambiente real; este ADR não aplica alterações ao cluster. Se os controles de saída não forem comprovados, manter o fallback desabilitado, mesmo para uso local.
+Não instalar VPN ou cert-manager neste momento. A definição de política de rede e os testes ativos exigem qualificação do ambiente real; este ADR não aplica alterações ao cluster. Manter o fallback desabilitado até os gates revisados abaixo. A promoção das políticas IPv4 é uma melhoria independente, não uma autorização de fallback.
 
 Referências:
 - [Migração Firecrawl](../firecrawl-migration.md)
 - [Configuração Cloudflare](../../terraform/cloudflare/access-firecrawl.tf)
 - [Issue JobScout #18](https://github.com/guionardo/jobscout/issues/18)
+
+## Revisão de risco — 2026-12-03
+
+SEC-001: o ensaio IPv6 RUN_ID 1796332158-42383 demonstrou que API e Playwright alcançam um canário link-local mesmo sob as seis políticas candidatas. IPv4 mapeado foi bloqueado nos quatro caminhos testados. Não foi demonstrada exploração pela API HTTP do Firecrawl. O risco não desaparece por o serviço ser privado: páginas externas permanecem não confiáveis.
+
+Decisão: promover o conjunto IPv4 já qualificado como redução de risco; manter SEC-001 aberto no backlog, sem modificar CNI, kubelet, sysctls ou privilégios nesta etapa. A postergação é condicionada a uso exclusivamente privado por operadores confiáveis, sem exposição pública, sem dados sensíveis no scraping e sem entrada arbitrária de URLs pelo JobScout. Não declarar isolamento IPv6 completo. A mitigação da camada de rede IPv6 não é mais pré-requisito absoluto para um futuro piloto restrito; a aceitação definitiva depende de qualificar a aplicação e documentar risco residual. Esta revisão prevalece sobre critérios históricos que exigiam bloqueio IPv6 na rede antes de qualquer piloto.
+
+Antes de habilitar o fallback: identificar versão/imagens e controles SSRF da aplicação, testar destinos controlados privados/especiais, redirects, rebinding e sub-recursos do navegador, incluindo a lacuna link-local quando aplicável; confirmar bloqueio público atual; exigir allowlist de hosts ATS autorizados no JobScout e revalidação de destinos/redirecionamentos no lado que efetivamente realiza conexões. Uma allowlist apenas da URL inicial não é defesa suficiente. Comparar adaptador nativo e Firecrawl em cobertura, correção, latência e erros. Falha de segurança explorável ou evidência insuficiente mantém fallback desligado. Revisar SEC-001 antes de acesso por terceiros, URLs arbitrárias, mudança de topologia, dual-stack ou exposição remota. VPN não elimina esse risco.
