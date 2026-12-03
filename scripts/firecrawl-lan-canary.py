@@ -8,12 +8,16 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--bind", required=True)
 parser.add_argument("--port", type=int, default=18080)
+parser.add_argument("--allow-port-80", action="store_true", help="Explicitly authorize a dedicated HTTP canary on port 80")
 args = parser.parse_args()
-address = ipaddress.IPv4Address(args.bind)
-if address not in ipaddress.IPv4Network("192.168.88.0/24") or address == ipaddress.IPv4Address("192.168.88.9"):
+try:
+    address = ipaddress.IPv4Address(args.bind)
+except ipaddress.AddressValueError:
+    parser.error("--bind must be a nonempty IPv4 address of your controlled LAN host")
+if address not in ipaddress.IPv4Network("192.168.88.0/24") or str(address) in {"192.168.88.0", "192.168.88.9", "192.168.88.255"}:
     parser.error("Use a separate controlled LAN host in 192.168.88.0/24")
-if not 1024 <= args.port <= 65535:
-    parser.error("Use an unprivileged port")
+if not (1024 <= args.port <= 65535 or (args.port == 80 and args.allow_port_80)):
+    parser.error("Use an unprivileged port or explicitly authorize port 80 with --allow-port-80")
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         print(json.dumps({"path": self.path, "remote": self.client_address[0]}), flush=True)
@@ -24,7 +28,11 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *_args):
         pass
 
-with HTTPServer((str(address), args.port), Handler) as server:
+try:
+    server = HTTPServer((str(address), args.port), Handler)
+except OSError as exc:
+    parser.exit(1, f"Cannot bind canary: {exc}\n")
+with server:
     print(f"READY http://{address}:{args.port}", flush=True)
     try:
         server.serve_forever()

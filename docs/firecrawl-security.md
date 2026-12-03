@@ -87,3 +87,32 @@ FIRECRAWL_QUALIFY=yes FIRECRAWL_LAN_CANARY_IP=IP_DO_MAC bash scripts/firecrawl-l
 ```
 
 Requer Python 3 local e Node nos workloads existentes. O teste usa porta não privilegiada 18080; valida bloqueio combinado de porta e destino, não demonstra isoladamente exclusão CIDR em 80/443. Se necessário qualificar essa distinção, usar posteriormente canário dedicado na porta 80 em host de teste, com autorização e sem alterar serviços existentes. Confirmar no log do canário o RUN_ID: duas requisições antes, zero durante, duas após. Se baseline não alcançar, resultado inconclusivo; não desabilitar firewall para forçar sucesso. Encerrar canário com Ctrl-C e confirmar ausência de NetworkPolicies candidatas. Rollback manual conforme seção anterior. Este ensaio não qualifica nó K3s, loopback, IPv6, metadata ou SSRF de aplicação. Não promover políticas ao Flux ainda.
+
+## Resultado LAN TCP/18080 — 2026-12-03
+
+Revisão c7e2cb3 (PR #14), RUN_ID 1796329431-11501: 12/12 verificações do cliente com resultado esperado; API e Playwright mantiveram HTTPS público nas três fases, alcançaram o Mac antes e depois e retornaram CONNECT_ERROR durante o isolamento. Smoke tests positivos e seis políticas removidas. Logs independentes do destino ainda não fornecidos: PASS do cliente, confirmação final pendente. Porta 18080 testa bloqueio combinado de porta/destino.
+
+## Ensaio LAN TCP/80
+
+Usar o mesmo host controlado, sem serviço existente na porta 80. No macOS, identificar a interface da rota ao nó, em vez de presumir en0:
+
+```bash
+LAN_IF="$(route -n get 192.168.88.9 | awk '/interface:/{print $2}')"
+LAN_IP="$(ipconfig getifaddr "$LAN_IF")"
+echo "$LAN_IP"
+lsof -nP -iTCP:80 -sTCP:LISTEN
+```
+
+Se houver listener, não interromper o serviço; usar outro host dedicado. Conferir IP e iniciar o canário com autorização explícita:
+
+```bash
+python3 scripts/firecrawl-lan-canary.py --bind "$LAN_IP" --port 80 --allow-port-80 | tee /tmp/firecrawl-lan80-canary.log
+```
+
+Se o sistema exigir privilégio para bind, preferir host de teste com permissão delegada; não executar código não revisado como root. Não configurar encaminhamento de portas nem alterar firewall global. Em outro terminal, com o IP confirmado:
+
+```bash
+FIRECRAWL_QUALIFY=yes FIRECRAWL_LAN_CANARY_IP=192.168.88.33 FIRECRAWL_LAN_CANARY_PORT=80 bash scripts/firecrawl-lan-test.sh
+```
+
+Conferir RUN_ID nos logs: dois before, zero during, dois after; confirmar ausência das políticas e smoke test. Encerrar canário. Porta 80 é permitida para IPv4 público pela política, portanto este ensaio distingue a exclusão do destino privado da restrição de porta, para o host testado. Não extrapolar para TCP/443, nó, IPv6 ou SSRF. Se baseline falhar, inconclusivo. Não promover automaticamente ao Flux.
