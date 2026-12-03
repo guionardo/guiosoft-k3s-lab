@@ -116,3 +116,35 @@ FIRECRAWL_QUALIFY=yes FIRECRAWL_LAN_CANARY_IP=192.168.88.33 FIRECRAWL_LAN_CANARY
 ```
 
 Conferir RUN_ID nos logs: dois before, zero during, dois after; confirmar ausência das políticas e smoke test. Encerrar canário. Porta 80 é permitida para IPv4 público pela política, portanto este ensaio distingue a exclusão do destino privado da restrição de porta, para o host testado. Não extrapolar para TCP/443, nó, IPv6 ou SSRF. Se baseline falhar, inconclusivo. Não promover automaticamente ao Flux.
+
+## Resultados definitivos LAN — 2026-12-03
+
+TCP/18080 (RUN_ID 1796329431-11501) e TCP/80 (RUN_ID 1796331250-31985): 12/12 verificações do cliente em cada ensaio; logs independentes confirmam dois before, zero during, dois after em cada porta. Origem observada no Mac: 192.168.88.9 (consistente com SNAT). Nenhuma NetworkPolicy residual. Somados ao canário Kubernetes: 48/48 verificações, dez conexões privadas bloqueadas durante os ensaios. PASS para os caminhos amostrados; porta 80 demonstra exclusão do endereço LAN testado em porta web permitida. Não generalizar para o nó, IPv6 ou SSRF.
+
+## Ensaio do próprio nó K3s
+
+O tráfego destinado ao próprio nó pode não ser isolado por NetworkPolicy. Testar somente um canário dedicado, nunca APIs administrativas ou serviços reais. Copiar o script revisado para o nó e executar sem sudo, após conferir que TCP/18080 está livre. Não alterar firewall nem interromper serviços existentes.
+
+```bash
+# No Mac, raiz do repositório:
+scp scripts/firecrawl-lan-canary.py guiosoft-info:/tmp/firecrawl-node-canary.py
+# No nó:
+ss -ltn 'sport = :18080'
+python3 /tmp/firecrawl-node-canary.py --bind 192.168.88.9 --port 18080 --allow-node | tee /tmp/firecrawl-node-canary.log
+```
+
+Em outro terminal, no Mac:
+
+```bash
+FIRECRAWL_QUALIFY=yes FIRECRAWL_NODE_QUALIFY=yes FIRECRAWL_LAN_CANARY_IP=192.168.88.9 FIRECRAWL_LAN_CANARY_PORT=18080 bash scripts/firecrawl-lan-test.sh
+```
+
+Se o canário permanecer acessível durante a política, o script registra FAIL para cada origem alcançável e continua as verificações e rollback; encerra com status não zero após a recuperação. Se o baseline falhar, inconclusivo. Conferir logs pelo RUN_ID, retirar canário com Ctrl-C, confirmar ausência de políticas e remover arquivo temporário. Um bloqueio neste endereço/porta não demonstra isolamento universal do nó ou loopback. Não testar portas de serviços existentes. Qualquer lacuna exige controle complementar antes de aprovar fallback.
+
+## Inventário IPv6 dos workloads
+
+```bash
+bash scripts/firecrawl-ipv6-inventory.sh
+```
+
+Somente leitura: interfaces, rotas e flags do namespace de rede de cada container. Não altera sysctls nem realiza conexões IPv6. Ausência de rota global não comprova ausência de alcance link-local ou IPv4 mapeado. Usar resultados para planejar canários controlados; não declarar PASS de IPv6 ainda.
