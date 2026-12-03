@@ -10,6 +10,30 @@ Where does the data live? How do I administer the cluster from another machine? 
 
 What started as a K3s installation became a platform-engineering exercise.
 
+## Docker, Kubernetes, and K3s: what is the difference?
+
+A container packages an application with the dependencies it needs to run in isolation. Docker provides tools to build images and run containers. Docker Compose describes and starts a group of related services, such as an API and its database.
+
+Kubernetes operates at a different level: it is an orchestrator that lets you declare how applications should run and attempts to maintain that state. If a container fails, the system can restart it; if a managed Pod disappears, a controller can create another. This does not mean that every application failure or data loss is automatically resolved.
+
+K3s is a lightweight Kubernetes distribution, particularly convenient for resource-constrained environments. It provides the same fundamental Kubernetes APIs and concepts on a small server without requiring the lab to start with multiple machines.
+
+Imagine a web API that needs to remain accessible when a container is replaced. In Kubernetes, a Deployment declares the application and its replicas, a Pod is the execution unit, a Service provides a stable address, and an Ingress defines how HTTP traffic reaches the service. A PersistentVolumeClaim (PVC) requests persistent storage for data that must survive Pod replacement.
+
+```mermaid
+flowchart LR
+    Image[Application image] --> Deployment
+    Deployment --> Pod
+    User[HTTP client] --> Ingress
+    Ingress --> Service
+    Service --> Pod
+    Pod --> PVC[Persistent storage]
+```
+
+This is a conceptual example, not a representation of every workload in the lab. For a few applications on one host, Compose may still be sufficient. The appeal of Kubernetes in this project is to explore declarative reconciliation, separation of responsibilities, and service recovery with real applications. K3s does not eliminate operational costs or turn one machine into a highly available environment.
+
+For more detail, see the [Kubernetes concepts documentation](https://kubernetes.io/docs/concepts/) and [K3s documentation](https://docs.k3s.io/).
+
 ## Why K3s?
 
 The environment is deliberately small: one physical server running Debian 13. I wanted to reduce initial operational cost without giving up Kubernetes primitives such as Deployments, StatefulSets, Services, Ingress, PVCs, scheduling, observability, and GitOps.

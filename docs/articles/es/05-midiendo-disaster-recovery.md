@@ -4,6 +4,31 @@ Después de restaurar con éxito mi clúster K3s en una segunda máquina, podrí
 
 Empecé a tratar los rehearsals no solamente como pruebas funcionales, sino como experimentos medibles.
 
+## RTO y RPO: ¿cuánto tiempo y cuántos datos podemos perder?
+
+Una estrategia de recuperación debe responder a dos preguntas diferentes:
+
+- **Recovery Time Objective (RTO):** objetivo de tiempo para restablecer un servicio después de una interrupción.
+- **Recovery Point Objective (RPO):** objetivo de pérdida de datos tolerable, expresada como un intervalo de tiempo anterior a la interrupción.
+
+Imagina una aplicación de pedidos con un RTO de dos horas y un RPO de 15 minutos. Si ocurre un fallo a las 10:00, el objetivo es restablecer la operación antes de las 12:00 y recuperar un estado de los datos correspondiente, como mínimo, a las 09:45.
+
+```mermaid
+flowchart LR
+    A[09:45: punto de recuperacion objetivo] -->|RPO: 15 min| B[10:00: fallo]
+    B -->|RTO: 2 horas| C[12:00: plazo de recuperacion]
+```
+
+Estos valores son hipotéticos. Un backup programado cada 15 minutos no garantiza por sí solo el cumplimiento del RPO: el artefacto debe estar íntegro, disponible y ser restaurable. Del mismo modo, un objetivo de dos horas no demuestra que el servicio pueda recuperarse en ese plazo.
+
+### Objetivos, mediciones y criterios de éxito
+
+RTO y RPO son objetivos definidos según las necesidades del servicio. En este artículo, **RTO observado** designa la duración medida entre T0 y T1 durante un rehearsal, no un compromiso de disponibilidad en producción. Un incidente real puede incluir etapas adicionales, como detección, movilización del equipo y obtención de hardware.
+
+Medir la pérdida efectiva de datos también exigiría identificar el último estado recuperable y compararlo con el estado anterior al fallo. Los timestamps de los backups son evidencias útiles, pero no demuestran por sí solos la consistencia de los datos recuperados.
+
+Antes de iniciar la prueba, es necesario definir qué significa estar recuperado. En el homelab, el criterio es un conjunto verificable de workloads y volúmenes recuperados, manteniendo los controles de aislamiento, no simplemente el arranque de Kubernetes.
+
 ## El cronómetro debe empezar antes de la parte cómoda
 
 T0 se registra antes del bootstrap de K3s en el target DR. El RTO observado incluye bootstrap, scripts, esperas, intervención del operador y tiempo investigando problemas encontrados durante el proceso.

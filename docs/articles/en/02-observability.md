@@ -4,6 +4,48 @@ During the first stage of my Kubernetes homelab, getting Pods into `Running` fel
 
 When something becomes slow, how do I discover whether the problem is in the application, cluster, storage, or a downstream call? That is when the project moved toward three observability signals: metrics, logs, and traces.
 
+## What does observability help us discover?
+
+Monitoring a system lets us track known conditions, such as availability, CPU usage, and error rates. Observability goes further: it is the ability to investigate a system's internal behavior through the signals it produces, even when the cause of a problem is not yet known.
+
+Imagine an orders API that normally responds in 50 milliseconds but suddenly takes two seconds. The process is still running. How can we find out why?
+
+| Signal | What it represents | How it helps in this example |
+| --- | --- | --- |
+| Metrics | Numerical measurements aggregated over time | Show when latency increased and how many requests were affected. |
+| Logs | Records of events with context | May reveal a database timeout or connection error. |
+| Traces | The path of an operation through system components | Show where the request spent most of its time. |
+
+A trace consists of spans, representing individual operations such as an HTTP call or a database query. A shared identifier, the `trace_id`, makes it possible to relate spans from different services and find logs associated with that request.
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant A as Orders API
+    participant B as Database
+    C->>A: HTTP
+    A->>B: Query
+    Note over B: 1.9 s wait
+    B-->>A: Result
+    A-->>C: Response in 2 s
+```
+
+These timings are illustrative, not measurements from the homelab. The three signals complement each other: metrics help identify the extent of a problem, logs provide details, and traces help investigate the path of a specific operation. None guarantees that the root cause will be found on its own.
+
+### From instrumentation to investigation
+
+Instrumenting an application means adding mechanisms to produce telemetry. Each component in this article's architecture has a role:
+
+- **Prometheus:** collects and stores metrics and evaluates alerting rules. **Alertmanager** groups and routes notifications.
+- **Grafana Alloy:** collects and forwards logs; **Loki** stores them and makes them queryable.
+- **OpenTelemetry:** provides instrumentation APIs, SDKs, and conventions. The **OpenTelemetry Collector** receives, processes, and forwards telemetry; OTLP is the protocol used along this trace ingestion path.
+- **Tempo:** stores distributed traces and makes them queryable.
+- **Grafana:** brings queries, visualizations, and navigation between signals together.
+
+This separation explains why installing Grafana alone is not enough: the data behind the dashboards must be produced, collected, stored, and correlated.
+
+Further reading: [OpenTelemetry](https://opentelemetry.io/docs/concepts/), [Prometheus](https://prometheus.io/docs/introduction/overview/), and [Grafana documentation](https://grafana.com/docs/).
+
 ## The architecture
 
 ```mermaid

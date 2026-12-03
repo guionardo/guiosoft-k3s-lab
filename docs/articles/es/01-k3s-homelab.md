@@ -10,6 +10,30 @@ Eso cambió bastante las decisiones. Cuando hay aplicaciones que quiero mantener
 
 Lo que empezó como una instalación de K3s terminó convirtiéndose en un ejercicio de ingeniería de plataforma.
 
+## Docker, Kubernetes y K3s: ¿cuál es la diferencia?
+
+Un contenedor empaqueta una aplicación con las dependencias necesarias para ejecutarla de forma aislada. Docker proporciona herramientas para construir imágenes y ejecutar contenedores. Docker Compose permite describir e iniciar un conjunto de servicios relacionados, como una API y su base de datos.
+
+Kubernetes opera en otro nivel: es un orquestador que permite declarar cómo deben funcionar las aplicaciones e intenta mantener ese estado. Si un contenedor falla, el sistema puede reiniciarlo; si desaparece un Pod gestionado, un controlador puede crear otro. Esto no significa que todos los fallos de aplicación o pérdidas de datos se resuelvan automáticamente.
+
+K3s es una distribución ligera de Kubernetes, especialmente conveniente para entornos con recursos limitados. Permite utilizar las mismas APIs y conceptos fundamentales de Kubernetes en un servidor pequeño, sin exigir que el laboratorio comience con varias máquinas.
+
+Imagina una API web que debe seguir siendo accesible cuando se sustituye un contenedor. En Kubernetes, un Deployment declara la aplicación y sus réplicas, el Pod es la unidad de ejecución, el Service proporciona una dirección estable y el Ingress define cómo llega el tráfico HTTP al servicio. Un PersistentVolumeClaim (PVC) solicita almacenamiento persistente para los datos que deben sobrevivir a la sustitución de Pods.
+
+```mermaid
+flowchart LR
+    Image[Imagen de la aplicacion] --> Deployment
+    Deployment --> Pod
+    User[Cliente HTTP] --> Ingress
+    Ingress --> Service
+    Service --> Pod
+    Pod --> PVC[Almacenamiento persistente]
+```
+
+Este es un ejemplo conceptual, no una representación de todos los workloads del laboratorio. Para unas pocas aplicaciones en un único host, Compose puede seguir siendo suficiente. El interés de Kubernetes en este proyecto es explorar la reconciliación declarativa, la separación de responsabilidades y la recuperación de servicios con aplicaciones reales. K3s no elimina los costes operativos ni convierte una sola máquina en un entorno de alta disponibilidad.
+
+Para profundizar, consulta la [documentación de conceptos de Kubernetes](https://kubernetes.io/docs/concepts/) y la [documentación de K3s](https://docs.k3s.io/).
+
 ## ¿Por qué K3s?
 
 El entorno es deliberadamente pequeño: un único servidor físico con Debian 13. Quería reducir el coste operativo inicial sin renunciar a primitivas de Kubernetes como Deployments, StatefulSets, Services, Ingress, PVCs, scheduling, observabilidad y GitOps.

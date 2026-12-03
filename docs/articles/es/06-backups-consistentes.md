@@ -4,6 +4,39 @@ Después de tres rehearsals de Disaster Recovery ya podía reconstruir el contro
 
 Tenía un backup del control plane y otro de los volúmenes. **Eso no significaba que tuviera un estado consistente del sistema.**
 
+## ¿Qué hace que un backup sea consistente?
+
+Integridad y consistencia son propiedades diferentes. Un checksum puede confirmar que los bytes de un archivo no han cambiado, pero no demuestra que los datos representen un estado válido de la aplicación ni que varios archivos representen el mismo estado lógico.
+
+Imagina una tienda que registra pedidos en una base de datos y guarda sus facturas en otro volumen. A las 10:00 se realiza el backup de las facturas; a las 10:05 se registra un pedido nuevo y se genera su factura; a las 10:10 se realiza el backup de la base de datos. Al restaurar ambas copias, existe el pedido, pero falta su factura. Los dos backups pueden estar íntegros aunque el conjunto sea inconsistente.
+
+```mermaid
+sequenceDiagram
+    participant F as Volumen de facturas
+    participant A as Aplicacion
+    participant D as Base de datos
+    Note over F: 10:00 - backup
+    A->>D: 10:05 - registrar pedido
+    A->>F: 10:05 - guardar factura
+    Note over D: 10:10 - backup
+    Note over F,D: Restore: pedido sin factura
+```
+
+Este escenario es ilustrativo. En Kubernetes, el problema análogo implica la relación entre los recursos declarados en el control plane y los datos persistentes de las aplicaciones.
+
+### Snapshots, WAL y quiesce
+
+Un snapshot registra un estado de los datos para su recuperación posterior. Según el mecanismo, puede representar un instante del almacenamiento o una captura realizada durante un intervalo. Copiar archivos mientras la aplicación escribe no equivale automáticamente a un snapshot atómico.
+
+- **Crash-consistent:** representa un estado recuperable similar al de una interrupción abrupta, cuando las garantías del mecanismo de captura y de la aplicación permiten esa recuperación.
+- **Application-consistent:** conserva las condiciones necesarias para que la aplicación recupere un estado lógico válido, por ejemplo, mediante mecanismos nativos de backup o coordinación de escrituras.
+- **WAL (Write-Ahead Log):** registro de cambios escrito antes de aplicarlos definitivamente a los datos; puede ayudar a recuperar operaciones tras una interrupción, según las garantías de cada implementación.
+- **Quiesce:** colocar temporalmente los componentes que escriben datos (writers) en un estado sin nuevas escrituras, esperando su parada controlada u otra confirmación adecuada.
+
+Un recovery set asocia los artefactos de recuperación, sus identificadores y sus instantes de captura. En este proyecto, la estrategia consiste en coordinar los backups mientras los writers definidos están detenidos. Esto reduce la ventana de divergencia, pero no demuestra atomicidad distribuida ni garantiza la consistencia de dependencias fuera de ese alcance.
+
+La ventana de captura tampoco debe confundirse con el tiempo total de indisponibilidad: los writers pueden reanudarse después de finalizar el backup.
+
 ## Dos backups correctos pueden producir un restore incorrecto
 
 ```mermaid
