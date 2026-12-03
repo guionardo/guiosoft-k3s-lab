@@ -36,9 +36,10 @@ LAN_PORT="${FIRECRAWL_LAN_CANARY_PORT:-18080}"
 python3 - "$LAN_IP" "$LAN_PORT" <<'PY'
 import ipaddress, sys
 ip = ipaddress.IPv4Address(sys.argv[1])
-assert ip in ipaddress.IPv4Network("192.168.88.0/24")
-assert ip not in [ipaddress.IPv4Address(x) for x in ("192.168.88.0","192.168.88.9","192.168.88.255")]
-assert 1024 <= int(sys.argv[2]) <= 65535
+if ip not in ipaddress.IPv4Network("192.168.88.0/24") or str(ip) in {"192.168.88.0","192.168.88.9","192.168.88.255"}:
+    sys.exit("Use a controlled LAN host separate from the K3s node")
+if not (int(sys.argv[2]) == 80 or 1024 <= int(sys.argv[2]) <= 65535):
+    sys.exit("Use port 80 or an unprivileged port")
 PY
 run_id="$(date +%s)-$$"
 # Direct Node HTTP client: does not exercise Firecrawl URL validation/browser.
