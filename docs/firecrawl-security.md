@@ -189,3 +189,27 @@ bash scripts/firecrawl-security-smoke.sh
 Depois do merge, aguardar reconciliação ou solicitar por CLI Flux (se instalado). Alternativamente, anotar GitRepository e depois Kustomization por kubectl e observar status/applied revision antes de validar. Confirmar seis políticas, cinco deployments Ready, smoke test e logs sanitizados. Probes TCP não demonstram todas as dependências; observar jobs e MCP durante uso normal. Não reiniciar pods para teste, pois dados são efêmeros.
 
 Rollback GitOps: reverter o commit de merge deste PR ou remover exclusivamente a referência a networkpolicy.yaml do Kustomization por PR, reconciliar e verificar prune das seis políticas. Em incidente urgente, suspender a Kustomization firecrawl antes da remoção manual (somente as seis políticas deste PR), corrigir Git e retomar a reconciliação. Não remover políticas manualmente com Flux ativo esperando que permaneçam ausentes. Não executar scripts de qualificação temporária com políticas ativas. Manter fallback JobScout desabilitado.
+
+## Validação pós-implantação — 2026-12-03 18:30 BRT
+
+Flux firecrawl, firecrawl-secrets e firecrawl-namespace Ready=True, revisão main@sha1:07eedc8e7b63208a693ef1fefa07ddf9b42588b0. A dependência inicialmente desatualizada convergiu sem alteração manual. Seis NetworkPolicies presentes, cinco Deployments 1/1 Ready, pods existentes sem novos restarts. Smoke HTTP pela LAN: success=true, Markdown 958 e HTML 1516 caracteres. PASS de implantação e controle funcional amostral. Não equivale a qualificação SSRF, nem confirma funcionamento de todas as operações MCP. SEC-001 continua aberto. Fallback JobScout permanece desligado.
+
+## Rastreabilidade da aplicação
+
+Obter metadados OCI da imagem efetivamente executada, correlacionando digest do manifesto, configuração da imagem e labels org.opencontainers.image.revision, version, source. Não confundir digest do índice multiarch com manifesto específico da plataforma ou config digest. Se labels estiverem ausentes, registrar versão não comprovada; não inferir commit pelo tag mais recente. Inventário somente leitura, sem imprimir variáveis de ambiente, Secrets ou conteúdo de credenciais.
+
+No Mac:
+
+```bash
+kubectl -n firecrawl get pods -o json | jq -r '.items[] | .metadata.name as $p | .status.containerStatuses[] | [$p,.name,.image,.imageID] | @tsv'
+```
+
+No nó K3s, consultar somente os campos selecionados do runtime, usando os identificadores de imagem da saída anterior:
+
+```bash
+sudo k3s crictl images --digests
+# Substituir IMAGE_ID pelo identificador da imagem API ou Playwright listado acima.
+sudo k3s crictl inspecti IMAGE_ID | jq '{id:.status.id,repoDigests:.status.repoDigests,labels:((.info.imageSpec.config.Labels // .info.imageSpec.config.labels // {}) | with_entries(select(.key | startswith("org.opencontainers.image."))))}'
+```
+
+Para cada revisão comprovada, auditar validação de destinos e resolução DNS, proteção no momento de conexão, redirects, caminhos alternativos de scraping e requisições do navegador. A configuração efetiva de controles deve ser verificada sem coletar segredos. Testes de aplicação somente contra canários próprios e fontes públicas autorizadas, sem acessar serviços administrativos ou metadata reais; não remover as políticas ativas. Separar bloqueio da aplicação de bloqueio da rede e resultados inconclusivos. Antes de fallback, registrar benchmark ATS e evidências dos gates do ADR.
