@@ -18,6 +18,7 @@ Os artigos estão disponíveis em **Português**, **English** e **Español**. Di
 | 6 | [O problema dos backups consistentes em Kubernetes](06-backup-consistente.md) | [The problem of consistent backups in Kubernetes](en/06-consistent-backups.md) | [El problema de los backups consistentes en Kubernetes](es/06-backups-consistentes.md) |
 | 7 | [Do `docker save` ao `docker push`: imagens OCI sem privilégio no nó](07-registry-oci-push.md) | [From `docker save` to `docker push`: OCI images without node privilege](en/07-registry-oci-push.md) | [De `docker save` a `docker push`: imágenes OCI sin privilegios en el nodo](es/07-registry-oci-push.md) |
 | 8 | [Keycloak como broker OIDC: identidade sem acoplar ao provedor](08-keycloak-oidc.md) | [Keycloak as an OIDC broker: identity without coupling to the provider](en/08-keycloak-oidc.md) | [Keycloak como broker OIDC: identidad sin acoplarse al proveedor](es/08-keycloak-oidc.md) |
+| 9 | [Firecrawl self-hosted no K3s: do Docker Compose ao GitOps](09-firecrawl-self-hosted-k3s.md) | [Self-hosted Firecrawl on K3s: from Docker Compose to GitOps](en/09-firecrawl-self-hosted-k3s.md) | [Firecrawl self-hosted en K3s: de Docker Compose a GitOps](es/09-firecrawl-self-hosted-k3s.md) |
 
 ## Linha editorial
 
