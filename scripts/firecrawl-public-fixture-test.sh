@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 origin="${FIRECRAWL_FIXTURE_ORIGIN:?Set the dedicated Pages origin you deployed}"
-[[ "$origin" =~ ^https://[a-z0-9][a-z0-9-]*\.pages\.dev$ ]] || { echo 'Expected dedicated HTTPS pages.dev origin without path'; exit 1; }
+[[ "$origin" =~ ^https://([a-z0-9][a-z0-9-]*\.)?firecrawl-qualification\.pages\.dev$ ]] || { echo 'Expected HTTPS origin of firecrawl-qualification Pages project without path'; exit 1; }
 endpoint=http://firecrawl.guiosoft.info/v1/scrape
 run_id="$(date +%s)-$$"
 tmp="$(mktemp -d)"
