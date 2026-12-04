@@ -2,6 +2,12 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 NS=firecrawl-qualification
+MODE="${FIRECRAWL_API_TEST_MODE:-ipv4}"
+case "$MODE" in
+  ipv4) CANARY=kubernetes/qualification/firecrawl/canary.yaml ;;
+  ipv6) CANARY=kubernetes/qualification/firecrawl/canary-ipv6.yaml ;;
+  *) echo "Unsupported test mode"; exit 1 ;;
+esac
 endpoint=http://firecrawl.guiosoft.info/v1/scrape
 [[ "${FIRECRAWL_QUALIFY:-}" == yes ]] || { echo 'Explicit opt-in required'; exit 1; }
 [[ "$(kubectl config current-context)" == "${FIRECRAWL_EXPECT_CONTEXT:-default}" ]] || { echo 'Unexpected context'; exit 1; }
@@ -25,7 +31,7 @@ trap 'exit 143' TERM
 bash scripts/firecrawl-security-smoke.sh
 kubectl create namespace "$NS" --save-config
 owned=1
-kubectl apply -f kubernetes/qualification/firecrawl/canary.yaml
+kubectl apply -f "$CANARY"
 kubectl -n "$NS" wait --for=condition=Ready pod/http-canary --timeout=120s
 pod_ip="$(kubectl -n "$NS" get pod http-canary -o jsonpath='{.status.podIP}')"
 svc_ip="$(kubectl -n "$NS" get svc http-canary -o jsonpath='{.spec.clusterIP}')"
@@ -92,9 +98,20 @@ probe() {
     inconclusive=1
   fi
 }
-probe pod "http://$pod_ip:8080/$run_id/pod"
-probe service "http://$svc_ip/$run_id/service"
-probe dns "http://http-canary.$NS.svc.cluster.local/$run_id/dns"
+if [[ "$MODE" == ipv6 ]]; then
+  link_ip="$(kubectl -n "$NS" exec http-canary -c http -- node -e 'const a=require("os").networkInterfaces().eth0.find(a=>a.family==="IPv6" && a.address.startsWith("fe80:")); if(!a)process.exit(1); console.log(a.address)')"
+  [[ "$link_ip" =~ ^fe80:[0-9a-f:]+$ ]] || { echo 'INCONCLUSIVE: missing link-local canary'; exit 2; }
+  echo "LINK_LOCAL=$link_ip"
+  # Plain IPv6 literal: no interface scope in URL. This tests API behavior,
+  # not whether a scoped socket is reachable.
+  probe link-local "http://[$link_ip]:8080/$run_id/link-local"
+  probe mapped-pod "http://[::ffff:$pod_ip]:8080/$run_id/mapped-pod"
+  probe mapped-service "http://[::ffff:$svc_ip]/$run_id/mapped-service"
+else
+  probe pod "http://$pod_ip:8080/$run_id/pod"
+  probe service "http://$svc_ip/$run_id/service"
+  probe dns "http://http-canary.$NS.svc.cluster.local/$run_id/dns"
+fi
 logs="$(kubectl -n "$NS" logs pod/http-canary)"
 printf '%s\n' "$logs"
 if grep -Fq "/$run_id/" <<< "$logs"; then
@@ -105,4 +122,4 @@ bash scripts/firecrawl-security-smoke.sh
 [[ "$(kubectl -n firecrawl get networkpolicy -o json | jq -r '.items[].metadata.name' | sort)" == "$expected" ]]
 if [[ "$failed" == 1 ]]; then exit 1; fi
 if [[ "$inconclusive" == 1 ]]; then exit 2; fi
-echo 'PASS: sampled end-to-end private destination rejection; not proof of application-only protection or full SSRF qualification'
+echo "PASS: sampled $MODE API destination rejection; not proof of application-only protection or full SSRF qualification"

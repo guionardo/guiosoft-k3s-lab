@@ -269,3 +269,18 @@ JobScout: revisão do arquivo internal/extract/firecrawl.go em main identificou 
 ## Diagnóstico API v1 — resultado 403
 
 RUN_ID 1796346597-4160: três destinos controlados (PodIP, ClusterIP, DNS) retornaram HTTP externo 200, success=true, metadata.statusCode=403, Markdown vazio, HTML de 26 caracteres, erro presente e URLs de origem/final correspondentes. Nenhum marcador e nenhum acesso HTTP ao canário além do autoteste; controles públicos antes/depois aprovados, namespace removido. Evidência de rejeição integrada nos três casos, não atribuição exclusiva à aplicação. Classificador atualizado para reconhecer esse padrão específico, preservando FAIL por acesso/marcador e INCONCLUSIVE para outros sucessos ambíguos. Não interpretar qualquer 403 isolado como prova de segurança. JobScout deve rejeitar success=false, conteúdo vazio, status de destino não 2xx e erro explícito. Allowlist e testes restantes continuam pendentes; fallback desligado.
+
+## Regressão API IPv4 — 2026-12-03
+
+RUN_ID 1796347385-15111: três REJECTED com HTTP externo 200, success=true, status do destino 403, erro presente, Markdown vazio, HTML 26 caracteres e ausência de marcador. Logs apenas /self-check, controles públicos antes/depois positivos, namespace removido, seis políticas preservadas segundo gate do script. PASS amostral de proteção integrada.
+
+## Qualificação API IPv6 — etapa seguinte
+
+```bash
+bash -n scripts/firecrawl-api-qualification.sh
+FIRECRAWL_QUALIFY=yes FIRECRAWL_API_TEST_MODE=ipv6 bash scripts/firecrawl-api-qualification.sh
+```
+
+Modo explícito ipv6 reutiliza o canário dual-stack e classificador existente; modo padrão ipv4 preservado. Testa literal link-local sem escopo na URL e os dois destinos IPv4 mapeados do canário. A ausência de escopo pode impedir a conexão por razões de parsing ou roteamento; mesmo PASS não fecha SEC-001, não comprova filtragem de sockets link-local com escopo nem cobertura do navegador. Rejeição por sintaxe não é prova de filtro SSRF. Não altera políticas ativas. Logs, controles positivos e remoção do namespace continuam obrigatórios.
+
+Redirects e sub-recursos: etapa separada, requer fixture HTTP pública sob nosso controle, sem publicar o canário privado, sem credenciais ou dados reais. Validar primeiro a fixture com destino público autorizado e marcadores distintos, depois avaliar rejeição de destinos de teste controlados e logs independentes. Se fixture não disponível, manter inconclusivo; não usar redirecionadores de terceiros nem relaxar políticas para obter baseline. DNS rebinding exige ambiente de teste dedicado; não simular em DNS de produção. Fallback permanece desligado.
