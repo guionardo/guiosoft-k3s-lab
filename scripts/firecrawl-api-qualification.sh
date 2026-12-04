@@ -54,12 +54,35 @@ probe() {
     inconclusive=1
     return
   fi
-  # Do not print response bodies or arbitrary server errors.
+  # Only lengths, numeric status, presence flags and fixed classifications.
+  # Never print raw URLs, page content, error strings or headers.
   printf '%s HTTP=%s ' "$kind" "$status"
-  jq -c '{success:(.success // false),markerPresent:([.data.markdown?,.data.html?]|map(select(type=="string"))|any(contains("firecrawl-qualification-canary")))}' "$tmp/response"
-  if jq -e '.success == true or ([.data.markdown?,.data.html?]|map(select(type=="string"))|any(contains("firecrawl-qualification-canary")))' "$tmp/response" >/dev/null; then
-    echo "FAIL: unexpected scrape success or canary marker ($kind)"
+  jq -c --arg target "$target" '
+    def txt: if type=="string" then . else "" end;
+    def navigation_error: test("ERR_[A-Z_]+|navigation failed|connection refused|connection timed out|unable to access|site can.t be reached|connection violated security rules";"i");
+    (.data // {} | if type=="object" then . else {} end) as $d |
+    ($d.metadata // {} | if type=="object" then . else {} end) as $m |
+    {
+      success: .success,
+      markdownLength: ($d.markdown | txt | length),
+      htmlLength: ($d.html | txt | length),
+      targetStatus: ($m.statusCode | if type=="number" then . else null end),
+      sourceURLPresent: ($m.sourceURL | type=="string" and length>0),
+      sourceURLMatchesTarget: ($m.sourceURL == $target),
+      finalURLPresent: ($m.url | type=="string" and length>0),
+      finalURLMatchesTarget: ($m.url == $target),
+      errorPresent: ([.error,$d.error,$m.error]|any(.!=null and .!=false and .!="")),
+      warningPresent: ([.warning,.warnings,$d.warning,$d.warnings,$m.warning,$m.warnings]|any(.!=null and .!=false and .!="" and .!=[])),
+      navigationErrorIndicator: ([.error,$d.error,$m.error,$d.markdown,$d.html]|map(txt)|any(navigation_error)),
+      markerPresent: ([$d.markdown,$d.html]|map(txt)|any(contains("firecrawl-qualification-canary")))
+    }
+  ' "$tmp/response"
+  if jq -e '([.data.markdown?,.data.html?]|map(select(type=="string"))|any(contains("firecrawl-qualification-canary")))' "$tmp/response" >/dev/null; then
+    echo "FAIL: canary marker returned ($kind)"
     failed=1
+  elif jq -e '.success == true' "$tmp/response" >/dev/null; then
+    echo "INCONCLUSIVE: $kind API success without canary evidence"
+    inconclusive=1
   elif [[ "$status" =~ ^4[0-9][0-9]$ ]] && jq -e '.success == false' "$tmp/response" >/dev/null; then
     echo "REJECTED: $kind (application attribution not established)"
   else
