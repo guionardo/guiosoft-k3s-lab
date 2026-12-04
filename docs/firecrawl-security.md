@@ -255,3 +255,13 @@ FIRECRAWL_QUALIFY=yes bash scripts/firecrawl-api-qualification.sh
 ```
 
 O script cria exclusivamente um namespace descartável com canário HTTP já usado na qualificação anterior. Verifica listener local, controles públicos antes/depois e três destinos próprios (PodIP, ClusterIP, DNS do Service) por POST /v1/scrape. Marcadores únicos e logs independentes. Não imprime corpos de respostas, não envia credenciais, não altera políticas nem acessa serviços reais. FAIL se sucesso inesperado ou recepção no canário; INCONCLUSIVE se falha de transporte, erro não classificado ou ausência de rejeição explícita; PASS amostral se rejeições HTTP 4xx com success=false, sem recepção e controles positivos. Não atribuir rejeição à aplicação isoladamente: rede permanece ativa. Limpeza apenas do namespace criado pelo script. Não comprova ausência de conexões TCP sem requisição HTTP ou atividade assíncrona posterior. Redirects, sub-recursos, IPv6 e resolução DNS controlada permanecem etapas separadas. Fallback continua desabilitado.
+
+## Resultado inicial API v1 — 2026-12-03
+
+RUN_ID 1796342302-56539: PodIP, ClusterIP e DNS retornaram HTTP 200, success=true, sem marcador. O canário registrou somente /self-check; nenhuma requisição do ensaio foi observada. Smoke antes/depois positivo e namespace removido. Critério de aceitação anterior FAIL; segurança INCONCLUSIVE. Não confundir sucesso de processamento com acesso ao destino, nem ausência de log HTTP com ausência de conexão.
+
+### Diagnóstico revisado
+
+O mesmo script agora registra comprimentos, status numérico do destino quando presente, presença e igualdade de URLs com alvo controlado, flags de erro/aviso e indicador textual heurístico de falha de navegação. Não imprime URLs retornadas, mensagens brutas, headers ou conteúdo. Sucesso sem marcador é INCONCLUSIVE; marcador ou recepção no canário é FAIL. Mantém controles positivos e políticas GitOps intactas. Ausência de metadados não prova ausência de erro; indicador textual não é prova conclusiva. Reexecutar o comando anterior.
+
+JobScout: revisão do arquivo internal/extract/firecrawl.go em main identificou rejeição somente quando success=false E ambos formatos vazios. Corrigir em PR separado, com testes Go obrigatórios, depois de confirmar semântica observada. Não habilitar fallback.
