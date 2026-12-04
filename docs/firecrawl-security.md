@@ -284,3 +284,28 @@ FIRECRAWL_QUALIFY=yes FIRECRAWL_API_TEST_MODE=ipv6 bash scripts/firecrawl-api-qu
 Modo explícito ipv6 reutiliza o canário dual-stack e classificador existente; modo padrão ipv4 preservado. Testa literal link-local sem escopo na URL e os dois destinos IPv4 mapeados do canário. A ausência de escopo pode impedir a conexão por razões de parsing ou roteamento; mesmo PASS não fecha SEC-001, não comprova filtragem de sockets link-local com escopo nem cobertura do navegador. Rejeição por sintaxe não é prova de filtro SSRF. Não altera políticas ativas. Logs, controles positivos e remoção do namespace continuam obrigatórios.
 
 Redirects e sub-recursos: etapa separada, requer fixture HTTP pública sob nosso controle, sem publicar o canário privado, sem credenciais ou dados reais. Validar primeiro a fixture com destino público autorizado e marcadores distintos, depois avaliar rejeição de destinos de teste controlados e logs independentes. Se fixture não disponível, manter inconclusivo; não usar redirecionadores de terceiros nem relaxar políticas para obter baseline. DNS rebinding exige ambiente de teste dedicado; não simular em DNS de produção. Fallback permanece desligado.
+
+## Resultado API IPv6 — 2026-12-03
+
+RUN_ID 1796347608-17447: link-local sem escopo, IPv4 mapeado PodIP e IPv4 mapeado ClusterIP retornaram HTTP 400, success=false, erro presente, sem conteúdo ou metadados do destino. Canário recebeu apenas /self-check; controles públicos antes/depois positivos e namespace removido. PASS amostral de rejeição das URLs; não distingue validação sintática de classificação de IP, não comprova proteção de sockets com escopo e não fecha SEC-001.
+
+## Fixture pública de regressão — controles positivos
+
+Diretório `fixtures/firecrawl-public` fora do Flux. Hospedar em projeto Pages dedicado, sob controle do operador, sem domínio de produção. Conteúdo fixo, sem dados pessoais, sem parâmetros de destino, sem redirecionador aberto, sem endereços internos. Não conectar a infraestrutura privada ao Pages.
+
+No Mac, usando Wrangler já instalado/autenticado (conferir conta antes de criar o projeto):
+
+```bash
+wrangler pages project create firecrawl-qualification --production-branch main
+wrangler pages deploy fixtures/firecrawl-public --project-name firecrawl-qualification --branch main
+```
+
+Nome sugerido, não reservado. Usar o hostname pages.dev realmente retornado pelo deploy, verificar que pertence à própria conta. Se já existir projeto de outro propósito, escolher outro nome. Não usar credenciais ou cookies na API Firecrawl. O deploy público exige ação explícita do operador.
+
+```bash
+FIRECRAWL_FIXTURE_ORIGIN=https://firecrawl-qualification.pages.dev bash scripts/firecrawl-public-fixture-test.sh
+```
+
+Três controles positivos: landing estática, redirect fixo para landing, página com script externo que acrescenta marcador ao DOM. O teste exige status de destino 2xx quando presente, success=true e marcador no Markdown ou HTML. Ausência do marcador dinâmico é INCONCLUSIVE (engine pode não executar JS), não falha SSRF. Redirect público confirma conteúdo final, não validação de todos os saltos. Script usa identificador único por chamada e não imprime corpos. Não modifica cluster ou políticas.
+
+Etapa negativa ainda pendente: usar fixture dedicada sob controle próprio e canário descartável, com observação independente e sem publicar topologia privada ou disponibilizar redirecionador arbitrário. Avaliar em separado a possibilidade de testes locais unitários dos controles de DNS/redirect do código upstream; não alterar DNS de produção. Não declarar SSRF qualificado nem habilitar fallback por estes controles positivos.
