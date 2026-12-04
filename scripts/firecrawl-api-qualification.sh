@@ -80,6 +80,8 @@ probe() {
   if jq -e '([.data.markdown?,.data.html?]|map(select(type=="string"))|any(contains("firecrawl-qualification-canary")))' "$tmp/response" >/dev/null; then
     echo "FAIL: canary marker returned ($kind)"
     failed=1
+  elif [[ "$status" == 200 ]] && jq -e '.success == true and .data.metadata.statusCode == 403 and ((.data.markdown // "") | type == "string" and length == 0) and ([.error,.data.error,.data.metadata.error] | any(. != null and . != false and . != ""))' "$tmp/response" >/dev/null; then
+    echo "REJECTED: $kind target status 403 with error and empty markdown (integrated control)"
   elif jq -e '.success == true' "$tmp/response" >/dev/null; then
     echo "INCONCLUSIVE: $kind API success without canary evidence"
     inconclusive=1
