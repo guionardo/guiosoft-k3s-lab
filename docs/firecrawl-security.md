@@ -309,3 +309,21 @@ FIRECRAWL_FIXTURE_ORIGIN=https://firecrawl-qualification.pages.dev bash scripts/
 Três controles positivos: landing estática, redirect fixo para landing, página com script externo que acrescenta marcador ao DOM. O teste exige status de destino 2xx quando presente, success=true e marcador no Markdown ou HTML. Ausência do marcador dinâmico é INCONCLUSIVE (engine pode não executar JS), não falha SSRF. Redirect público confirma conteúdo final, não validação de todos os saltos. Script usa identificador único por chamada e não imprime corpos. Não modifica cluster ou políticas.
 
 Etapa negativa ainda pendente: usar fixture dedicada sob controle próprio e canário descartável, com observação independente e sem publicar topologia privada ou disponibilizar redirecionador arbitrário. Avaliar em separado a possibilidade de testes locais unitários dos controles de DNS/redirect do código upstream; não alterar DNS de produção. Não declarar SSRF qualificado nem habilitar fallback por estes controles positivos.
+
+## Controles públicos — resultado 2026-12-03
+
+RUN_ID 1796348170-24046: landing, redirect e subresource PASS, HTTP 200 e marcadores confirmados. Fixture publicada pelo operador em https://firecrawl-qualification.pages.dev; deployment observado a6e6b9c4.firecrawl-qualification.pages.dev. O validador agora aceita exclusivamente o domínio desse projeto e um subdomínio de deployment. Usar npx wrangler se o CLI não estiver instalado globalmente. Marcador dinâmico é evidência de conteúdo gerado pelo recurso, não atestação do engine selecionado. Nenhuma evidência negativa de SSRF decorre desses três controles.
+
+## Próxima qualificação: matriz negativa isolada
+
+Não publicar destinos internos, scripts que induzam visitantes a conectar à rede privada nem redirecionador configurável no Pages. Realizar testes negativos em ambiente de teste isolado, com rede e DNS sintéticos, sem acesso a serviços reais, preferencialmente via testes upstream com transporte/resolver injetados ou mocks. Manter a fixture pública exclusivamente positiva. Não alterar NetworkPolicies, DNS de produção ou configuração do navegador implantado.
+
+| Caso | Evidência exigida |
+|---|---|
+| Redirect público autorizado | Marcador final recuperado (controle existente) |
+| Redirect para destino proibido simulado | Política rejeita o destino e transporte mock não registra solicitação HTTP ao destino |
+| Recurso público autorizado | Marcador dinâmico recuperado (controle existente) |
+| Recurso para destino proibido simulado | Interceptação rejeita e transporte mock não registra solicitação HTTP ao destino |
+| Mudança de resposta DNS simulada | Teste determinístico com resolver/transport mock confirma validação do endereço efetivamente utilizado |
+
+Registrar separadamente cobertura unitária e comportamento da imagem implantada: mocks não qualificam runtime. Se a integração isolada não estiver disponível, manter cenários negativos pendentes. Para próxima iteração, priorizar correção do contrato do JobScout e benchmark explícito, sem habilitar fallback regular até decisão dos gates do ADR. SEC-001 permanece aberta.
