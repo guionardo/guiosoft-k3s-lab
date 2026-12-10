@@ -9,8 +9,9 @@ variable "cloudflare_zone_id" {
 }
 
 variable "cloudflare_tunnel_id" {
-  description = "Existing remotely managed Cloudflare Tunnel UUID."
+  description = "Existing tunnel UUID, read only by scripts/cloudflare-import.sh. Terraform uses the tunnel resource id, so a fresh account needs no value here."
   type        = string
+  default     = ""
 }
 
 variable "cloudflare_tunnel_name" {
@@ -25,7 +26,7 @@ variable "cloudflare_tunnel_origin_url" {
 }
 
 variable "cloudflare_wildcard_record_id" {
-  description = "Existing DNS record ID for *.guiosoft.info. Used only by import instructions."
+  description = "32-character DNS record ID of *.guiosoft.info, read only by scripts/cloudflare-import.sh. Leave empty on a fresh account: apply creates the record. This is not the cfargotunnel hostname."
   type        = string
   default     = ""
 }

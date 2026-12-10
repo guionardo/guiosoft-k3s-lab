@@ -41,5 +41,18 @@ tunnels_json="$(api_get "${API_BASE}/accounts/${account_id}/cfd_tunnel?is_delete
 
 printf 'Cloudflare Tunnel candidates\n'
 jq -r '.result[] | "  id: \(.id)\n  name: \(.name)\n  status: \(.status)\n  remote_config: \(.remote_config // false)\n"' <<<"${tunnels_json}"
+printf '\n'
+
+# Records for LAN-only hostnames are manual drift: Terraform owns the tunnel
+# block, not the record. Anything listed here should match the wildcard content
+# or be deleted in the dashboard.
+printf 'DNS records for LAN-only hostnames\n'
+for host in registry firecrawl auth grafana; do
+  records_json="$(api_get "${API_BASE}/zones/${zone_id}/dns_records?name=${host}.${ZONE_NAME}")"
+  jq -r --arg host "${host}.${ZONE_NAME}" \
+    'if (.result | length) == 0 then "  \($host): none"
+     else .result[] | "  \(.name) (\(.type)): \(.content) proxied=\(.proxied)" end' \
+    <<<"${records_json}"
+done
 
 printf '\nNo API token or tunnel token was printed.\n'

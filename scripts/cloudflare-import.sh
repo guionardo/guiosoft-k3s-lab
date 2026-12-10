@@ -28,8 +28,8 @@ ZONE_ID="$(read_var cloudflare_zone_id)"
 TUNNEL_ID="$(read_var cloudflare_tunnel_id)"
 WILDCARD_RECORD_ID="$(read_var cloudflare_wildcard_record_id)"
 
-if [[ -z "${ACCOUNT_ID}" || -z "${ZONE_ID}" || -z "${TUNNEL_ID}" || -z "${WILDCARD_RECORD_ID}" ]]; then
-  echo "One or more required Terraform variables are empty." >&2
+if [[ -z "${ACCOUNT_ID}" || -z "${ZONE_ID}" || -z "${TUNNEL_ID}" ]]; then
+  echo "cloudflare_account_id, cloudflare_zone_id and cloudflare_tunnel_id must be filled in terraform.tfvars." >&2
   exit 1
 fi
 
@@ -54,9 +54,15 @@ import_if_missing \
   cloudflare_zero_trust_tunnel_cloudflared_config.homelab \
   "${ACCOUNT_ID}/${TUNNEL_ID}"
 
-import_if_missing \
-  cloudflare_dns_record.wildcard \
-  "${ZONE_ID}/${WILDCARD_RECORD_ID}"
+if [[ -n "${WILDCARD_RECORD_ID}" ]]; then
+  import_if_missing \
+    cloudflare_dns_record.wildcard \
+    "${ZONE_ID}/${WILDCARD_RECORD_ID}"
+else
+  echo "cloudflare_wildcard_record_id is empty: skipping the wildcard import."
+  echo "Copy the record id from 'make tf-cloudflare-discovery' into terraform.tfvars to adopt it,"
+  echo "or leave it empty on a fresh account and let apply create the record."
+fi
 
 echo
 echo "Import complete. No Cloudflare resource was created or modified."

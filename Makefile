@@ -1,6 +1,6 @@
 SHELL := /bin/bash
 
-.PHONY: help discovery ansible-deps preflight bootstrap tools k3s kubeconfig-external storage storage-test storage-test-status storage-test-recreate storage-test-placement storage-test-reprovision storage-test-delete backup-create backup-list backup-verify backup-install backup-status backup-run backup-prune backup-inventory restic-test restic-r2-secret restic-r2-install restic-r2-test restic-r2-sync restic-r2-status restic-r2-check dr-readiness dr-r2-rehearsal dr-r2-export dr-target-init dr-restore observability-install observability-status observability-validate observability-cpu-throttling-audit observability-tracing-install observability-tracing-status observability-logging-install observability-logging-status observability-logging-test observability-grafana observability-grafana-reload observability-grafana-datasources observability-grafana-dashboard-audit otel-go-demo-build otel-go-demo-deploy otel-go-demo-install otel-go-demo-status otel-go-demo-test otel-go-demo-metrics-test otel-go-demo-incident-test otel-go-demo-delete firecrawl-migration-audit firecrawl-k8s-validate firecrawl-k8s-status firewall-audit cluster-status lab-deploy lab-status lab-test lab-delete planetapeia-validate planetapeia-status secrets-test secret-edit secret-view secret-validate secret-apply tf-cloudflare-discovery tf-cloudflare-init tf-cloudflare-fmt tf-cloudflare-validate tf-cloudflare-import tf-cloudflare-plan tf-r2-init tf-r2-fmt tf-r2-validate tf-r2-plan tf-r2-apply registry-status registry-validate registry-login
+.PHONY: help discovery ansible-deps preflight bootstrap tools k3s kubeconfig-external storage storage-test storage-test-status storage-test-recreate storage-test-placement storage-test-reprovision storage-test-delete backup-create backup-list backup-verify backup-install backup-status backup-run backup-prune backup-inventory restic-test restic-r2-secret restic-r2-install restic-r2-test restic-r2-sync restic-r2-status restic-r2-check dr-readiness dr-r2-rehearsal dr-r2-export dr-target-init dr-restore observability-install observability-status observability-validate observability-cpu-throttling-audit observability-tracing-install observability-tracing-status observability-logging-install observability-logging-status observability-logging-test observability-grafana observability-grafana-reload observability-grafana-datasources observability-grafana-dashboard-audit otel-go-demo-build otel-go-demo-deploy otel-go-demo-install otel-go-demo-status otel-go-demo-test otel-go-demo-metrics-test otel-go-demo-incident-test otel-go-demo-delete firecrawl-migration-audit firecrawl-k8s-validate firecrawl-k8s-status firewall-audit cluster-status lab-deploy lab-status lab-test lab-delete planetapeia-validate planetapeia-status secrets-test secret-edit secret-view secret-validate secret-apply tf-cloudflare-discovery tf-cloudflare-init tf-cloudflare-fmt tf-cloudflare-validate tf-cloudflare-import tf-cloudflare-plan tf-cloudflare-apply tf-cloudflare-token tf-cloudflare-bootstrap tf-r2-init tf-r2-fmt tf-r2-validate tf-r2-plan tf-r2-apply registry-status registry-validate registry-login
 
 help:
 	@echo "guiosoft-k3s-lab"
@@ -85,6 +85,9 @@ help:
 	@echo "  make tf-cloudflare-validate Valida configuração Terraform"
 	@echo "  make tf-cloudflare-import  Importa recursos existentes para o state local"
 	@echo "  make tf-cloudflare-plan    Mostra plano Cloudflare sem aplicar mudanças"
+	@echo "  make tf-cloudflare-apply   Aplica o plano Cloudflare"
+	@echo "  make tf-cloudflare-token   Imprime o token do connector do Tunnel (sensível)"
+	@echo "  make tf-cloudflare-bootstrap init + import + plan para adotar uma conta existente"
 	@echo "  make tf-r2-init            Inicializa stack Terraform dedicada ao bucket R2"
 	@echo "  make tf-r2-fmt             Valida formatação da stack R2"
 	@echo "  make tf-r2-validate        Valida configuração Terraform do R2"
@@ -427,6 +430,14 @@ tf-cloudflare-import:
 
 tf-cloudflare-plan:
 	cd terraform/cloudflare && terraform plan
+
+tf-cloudflare-apply:
+	cd terraform/cloudflare && terraform apply
+
+tf-cloudflare-token:
+	cd terraform/cloudflare && terraform output -raw tunnel_token
+
+tf-cloudflare-bootstrap: tf-cloudflare-init tf-cloudflare-import tf-cloudflare-plan
 
 tf-r2-init:
 	cd terraform/r2 && terraform init
