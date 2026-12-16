@@ -30,6 +30,9 @@ validate() {
   echo "AI Hub validation (offline)"
   echo
 
+  bash -n scripts/ai-router-test.sh
+  echo "AI Router smoke script syntax: OK"
+
   python3 -B -m unittest discover -s scripts/tests -p 'test_ai_hub.py' -v
 
   WORKDIR="$(mktemp -d "${TMPDIR:-/tmp}/ai-hub-validate.XXXXXX")"
@@ -130,10 +133,10 @@ import json, sys
 data = json.load(open(sys.argv[1]))
 ids = {s["id"] for s in data["services"]}
 hosts = {s["hostname"] for s in data["services"]}
-assert {"hub", "firecrawl"} <= ids, ids
-assert "firecrawl.guiosoft.info" in hosts, hosts
+assert {"hub", "router", "firecrawl"} <= ids, ids
+assert {"hub.guiosoft.info", "router.guiosoft.info", "firecrawl.guiosoft.info"} <= hosts, hosts
 PY
-  echo "LAN catalog.json: OK (hub + firecrawl)"
+  echo "LAN catalog.json: OK (hub + router + firecrawl)"
 
   local deadline=$(( $(date +%s) + wait_seconds ))
   while :; do
@@ -142,31 +145,34 @@ PY
 import json, sys
 data = json.load(open(sys.argv[1]))
 assert data["services"]["hub"]["status"] == "up", data
+assert data["services"]["router"]["status"] == "up", data
 PY
     then
       break
     fi
     if (( $(date +%s) >= deadline )); then
-      echo "error: status.json did not report hub=up within ${wait_seconds}s" >&2
+      echo "error: status.json did not report hub=up and router=up within ${wait_seconds}s" >&2
       cat "$WORKDIR/status.json" 2>/dev/null >&2 || true
       exit 1
     fi
     sleep 5
   done
-  echo "LAN status.json: hub=up"
+  echo "LAN status.json: hub=up router=up"
 
-  local public_ip
-  public_ip="$(resolve_public_ip "$host")"
-  if [[ -z "$public_ip" ]]; then
-    echo "error: could not resolve public address of $host" >&2
-    exit 1
-  fi
-  code="$(curl -s -o /dev/null -w '%{http_code}' --resolve "$host:443:$public_ip" "https://$host/")"
-  if [[ "$code" != "404" ]]; then
-    echo "error: public https://$host/ expected 404, got $code" >&2
-    exit 1
-  fi
-  echo "public block: https://$host/ -> 404 (via Cloudflare $public_ip)"
+  local public_ip check_host
+  for check_host in "$host" router.guiosoft.info; do
+    public_ip="$(resolve_public_ip "$check_host")"
+    if [[ -z "$public_ip" ]]; then
+      echo "error: could not resolve public address of $check_host" >&2
+      exit 1
+    fi
+    code="$(curl -s -o /dev/null -w '%{http_code}' --resolve "$check_host:443:$public_ip" "https://$check_host/")"
+    if [[ "$code" != "404" ]]; then
+      echo "error: public https://$check_host/ expected 404, got $code" >&2
+      exit 1
+    fi
+    echo "public block: https://$check_host/ -> 404 (via Cloudflare $public_ip)"
+  done
 
   echo
   echo "AI Hub live test: OK"

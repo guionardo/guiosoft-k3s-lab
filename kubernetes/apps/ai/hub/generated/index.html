@@ -61,6 +61,31 @@
 </code></pre>
     
   </section>
+  <section class="service" id="service-router">
+    <div class="service-head">
+      <h2>OmniRoute (roteador de modelos)</h2>
+      <span class="status-badge" data-service-id="router">desconhecido</span>
+    </div>
+    <p class="summary">Gateway OpenAI-compatible com dashboard de administração, roteamento para provedores de modelos e chaves de API por consumidor.</p>
+    <dl class="facts">
+      <div><dt>URL</dt><dd><a href="https://router.guiosoft.info/">https://router.guiosoft.info/</a></dd></div>
+      <div><dt>Hostname</dt><dd><code>router.guiosoft.info</code></dd></div>
+      <div><dt>Protocolo</dt><dd>HTTPS (API OpenAI-compatible /v1 + dashboard; mkcert na LAN)</dd></div>
+      <div><dt>Credencial</dt><dd>Credencial obrigatória — API key por consumidor, emitida manualmente pelo admin (REQUIRE_API_KEY=true). O dashboard tem login próprio de admin. Peça sua chave ao admin; nunca coloque chaves no portal.</dd></div>
+    </dl>
+    <h3>Endpoints</h3>
+    <ul class="endpoints"><li><a href="https://router.guiosoft.info/v1">API OpenAI-compatible</a> <code>https://router.guiosoft.info/v1</code> — Base para /v1/models e /v1/chat/completions.</li><li><a href="https://router.guiosoft.info/v1/models">Lista de modelos</a> <code>https://router.guiosoft.info/v1/models</code> — Requer API key; retorna o catálogo no formato OpenAI.</li><li><a href="https://router.guiosoft.info/">Dashboard</a> <code>https://router.guiosoft.info/</code> — Interface de administração (login de admin).</li><li><a href="https://router.guiosoft.info/healthz">Health check</a> <code>https://router.guiosoft.info/healthz</code> — Retorna 200 quando o servidor está pronto (usado pelo probe).</li></ul>
+    <h3>Listar modelos (LAN)</h3>
+<pre><code class="language-shell">curl -fsS https://router.guiosoft.info/v1/models \
+  -H &quot;Authorization: Bearer $OMNIROUTE_API_KEY&quot;
+</code></pre><h3>Chat completion (LAN, modelo free do OpenRouter)</h3>
+<pre><code class="language-shell">curl -fsS https://router.guiosoft.info/v1/chat/completions \
+  -H &quot;Authorization: Bearer $OMNIROUTE_API_KEY&quot; \
+  -H &#x27;Content-Type: application/json&#x27; \
+  -d &#x27;{&quot;model&quot;:&quot;openrouter/openrouter/free&quot;,&quot;messages&quot;:[{&quot;role&quot;:&quot;user&quot;,&quot;content&quot;:&quot;ping&quot;}]}&#x27;
+</code></pre>
+    <p class="dashboard"><a href="https://router.guiosoft.info/">Dashboard</a></p>
+  </section>
   <section class="service" id="service-firecrawl">
     <div class="service-head">
       <h2>Firecrawl</h2>
