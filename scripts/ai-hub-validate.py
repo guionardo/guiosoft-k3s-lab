@@ -24,6 +24,10 @@ def ingress_hosts(rendered_text):
     return set(re.findall(r"^\s*-?\s*host:\s*([^\s#]+)\s*$", rendered_text, re.MULTILINE))
 
 
+def probe_jobs(rendered_text):
+    return set(re.findall(r"^\s*jobName:\s*([^\s#]+)\s*$", rendered_text, re.MULTILINE))
+
+
 def tunnel_block_hosts(tf_text):
     """Return hostnames declared with service = http_status:404 404 in main.tf."""
     lines = tf_text.splitlines()
@@ -71,6 +75,15 @@ def validate(catalog, rendered_text, tf_text):
         raise SystemExit("\n".join("error: " + e for e in errors))
     print("catalog hosts cover Ingress: " + ", ".join(hosts))
     print("catalog hosts cover Terraform LAN-only blocks: " + ", ".join(hosts))
+
+    jobs = probe_jobs(rendered_text)
+    for svc in catalog.get("services", []):
+        job = svc.get("probe_job")
+        if job and job not in jobs:
+            errors.append(f"catalog probe_job {job} ({svc.get('id')}) has no Probe jobName in rendered manifests")
+    if errors:
+        raise SystemExit("\n".join("error: " + e for e in errors))
+    print("catalog probe jobs cover Probes: " + ", ".join(sorted(filter(None, (svc.get("probe_job") for svc in catalog.get("services", []))))))
 
 
 def main(argv=None):

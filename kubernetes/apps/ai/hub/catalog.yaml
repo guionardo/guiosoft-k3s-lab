@@ -34,6 +34,48 @@ services:
           curl -fsS https://hub.guiosoft.info/catalog.json | jq '.services[].id'
     dashboard: null
     probe_job: ai-hub
+  - id: router
+    name: "OmniRoute (roteador de modelos)"
+    summary: >-
+      Gateway OpenAI-compatible com dashboard de administração, roteamento para
+      provedores de modelos e chaves de API por consumidor.
+    hostname: router.guiosoft.info
+    url: https://router.guiosoft.info/
+    protocol: "HTTPS (API OpenAI-compatible /v1 + dashboard; mkcert na LAN)"
+    auth:
+      required: true
+      note: >-
+        API key por consumidor, emitida manualmente pelo admin
+        (REQUIRE_API_KEY=true). O dashboard tem login próprio de admin. Peça
+        sua chave ao admin; nunca coloque chaves no portal.
+    endpoints:
+      - name: "API OpenAI-compatible"
+        url: https://router.guiosoft.info/v1
+        description: "Base para /v1/models e /v1/chat/completions."
+      - name: "Lista de modelos"
+        url: https://router.guiosoft.info/v1/models
+        description: "Requer API key; retorna o catálogo no formato OpenAI."
+      - name: "Dashboard"
+        url: https://router.guiosoft.info/
+        description: "Interface de administração (login de admin)."
+      - name: "Health check"
+        url: https://router.guiosoft.info/healthz
+        description: "Retorna 200 quando o servidor está pronto (usado pelo probe)."
+    examples:
+      - title: "Listar modelos (LAN)"
+        language: shell
+        code: |
+          curl -fsS https://router.guiosoft.info/v1/models \
+            -H "Authorization: Bearer $OMNIROUTE_API_KEY"
+      - title: "Chat completion (LAN, modelo free do OpenRouter)"
+        language: shell
+        code: |
+          curl -fsS https://router.guiosoft.info/v1/chat/completions \
+            -H "Authorization: Bearer $OMNIROUTE_API_KEY" \
+            -H 'Content-Type: application/json' \
+            -d '{"model":"openrouter/openrouter/free","messages":[{"role":"user","content":"ping"}]}'
+    dashboard: https://router.guiosoft.info/
+    probe_job: ai-router
   - id: firecrawl
     name: Firecrawl
     summary: >-

@@ -17,6 +17,7 @@ def load_module(name, path):
 
 builder = load_module("ai_hub_build", ROOT / "scripts/ai-hub-build.py")
 status = load_module("ai_hub_status", ROOT / "kubernetes/apps/ai/hub/status.py")
+validator = load_module("ai_hub_validate", ROOT / "scripts/ai-hub-validate.py")
 
 
 class GeneratorTests(unittest.TestCase):
@@ -65,13 +66,55 @@ class GeneratorTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             builder.validate_and_normalize(doc)
 
-    def test_repository_catalog_loads_with_firecrawl(self):
+    def test_repository_catalog_loads_with_router_and_firecrawl(self):
         doc = builder.validate_and_normalize(
             builder.load_yaml(ROOT / "kubernetes/apps/ai/hub/catalog.yaml")
         )
-        ids = {svc["id"] for svc in doc["services"]}
-        self.assertIn("hub", ids)
-        self.assertIn("firecrawl", ids)
+        by_id = {svc["id"]: svc for svc in doc["services"]}
+        self.assertIn("hub", by_id)
+        self.assertIn("router", by_id)
+        self.assertIn("firecrawl", by_id)
+        self.assertEqual(by_id["router"]["hostname"], "router.guiosoft.info")
+        self.assertEqual(by_id["router"]["probe_job"], "ai-router")
+        self.assertTrue(by_id["router"]["auth"]["required"])
+
+
+class ValidationTests(unittest.TestCase):
+    def sample_inputs(self, probe_jobs="jobName: ai-hub\njobName: ai-router"):
+        catalog = {
+            "services": [
+                {"hostname": "hub.guiosoft.info", "probe_job": "ai-hub"},
+                {"hostname": "router.guiosoft.info", "probe_job": "ai-router"},
+            ]
+        }
+        rendered = "\n".join(
+            [
+                "host: hub.guiosoft.info",
+                "host: router.guiosoft.info",
+                probe_jobs,
+            ]
+        )
+        terraform = "\n".join(
+            [
+                'hostname = "hub.guiosoft.info"',
+                'service  = "http_status:404"',
+                'hostname = "router.guiosoft.info"',
+                'service  = "http_status:404"',
+                'hostname = "*.guiosoft.info"',
+                'service  = "http://localhost:8080"',
+            ]
+        )
+        return catalog, rendered, terraform
+
+    def test_validate_accepts_catalog_hosts_with_ingress_blocks_and_probes(self):
+        catalog, rendered, terraform = self.sample_inputs()
+        validator.validate(catalog, rendered, terraform)
+
+    def test_validate_requires_probe_for_catalog_probe_job(self):
+        catalog, rendered, terraform = self.sample_inputs(probe_jobs="jobName: ai-hub")
+        with self.assertRaises(SystemExit) as ctx:
+            validator.validate(catalog, rendered, terraform)
+        self.assertIn("ai-router", str(ctx.exception))
 
 
 class StatusTests(unittest.TestCase):
