@@ -100,13 +100,13 @@ test_live() {
   fi
   echo "LAN dashboard management API without login: $code"
 
-  code="$(curl -sk --resolve "$host:443:$resolve_ip" -D "$WORKDIR/root.headers" -o "$WORKDIR/root.html" -w '%{http_code}' "$base/")"
-  if [[ "$code" =~ ^(301|302|303|307|308)$ ]] && grep -qi '^location:.*login' "$WORKDIR/root.headers"; then
-    echo "LAN dashboard root: redirects to login ($code)"
-  elif [[ "$code" == "200" ]] && grep -qiE 'type="password"|/login' "$WORKDIR/root.html"; then
-    echo "LAN dashboard root: login page (200)"
+  code="$(curl -sk --resolve "$host:443:$resolve_ip" -D "$WORKDIR/dashboard.headers" -o "$WORKDIR/dashboard.html" -w '%{http_code}' "$base/dashboard")"
+  if [[ "$code" =~ ^(301|302|303|307|308)$ ]] && grep -qi '^location:.*login' "$WORKDIR/dashboard.headers"; then
+    echo "LAN dashboard: /dashboard redirects to login ($code)"
+  elif [[ "$code" == "200" ]] && grep -qiE 'type="password"|/login' "$WORKDIR/dashboard.html"; then
+    echo "LAN dashboard: login page (200)"
   else
-    echo "error: LAN dashboard root expected a login page or login redirect, got $code" >&2
+    echo "error: LAN dashboard expected redirect to login or login page, got $code" >&2
     exit 1
   fi
 
