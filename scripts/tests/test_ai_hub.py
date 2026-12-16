@@ -130,6 +130,61 @@ class ValidationTests(unittest.TestCase):
         self.assertIn("ai-router", str(ctx.exception))
 
 
+class ObservabilityTests(unittest.TestCase):
+    def test_ai_services_dashboard_is_valid_grafana_json(self):
+        path = ROOT / "kubernetes/observability/ai-services-dashboard.yaml"
+        doc = builder.load_yaml(path)
+        self.assertEqual(doc["metadata"]["namespace"], "monitoring")
+        self.assertEqual(doc["metadata"]["labels"]["grafana_dashboard"], "1")
+        dashboard = json.loads(doc["data"]["ai-services.json"])
+        self.assertEqual(dashboard["title"], "AI Services - Homelab")
+        self.assertGreaterEqual(len(dashboard.get("panels", [])), 6)
+        exprs = [
+            target.get("expr", "")
+            for panel in dashboard["panels"]
+            for target in panel.get("targets", [])
+        ]
+        self.assertTrue(any('probe_success{job=~"ai-.*"}' in expr for expr in exprs), exprs)
+        self.assertTrue(any("probe_duration_seconds" in expr for expr in exprs), exprs)
+        self.assertTrue(any("kubelet_volume_stats_used_bytes" in expr for expr in exprs), exprs)
+        self.assertTrue(any("kube_pod_container_status_restarts_total" in expr for expr in exprs), exprs)
+
+    def test_ai_alert_rules_cover_probes_router_restarts_and_pvc(self):
+        path = ROOT / "kubernetes/apps/ai/alerts.yaml"
+        doc = builder.load_yaml(path)
+        self.assertEqual(doc["metadata"]["namespace"], "ai")
+        self.assertEqual(doc["metadata"]["labels"]["release"], "kube-prometheus-stack")
+        rules = {
+            rule["alert"]: rule["expr"]
+            for group in doc["spec"]["groups"]
+            for rule in group["rules"]
+        }
+        self.assertEqual(
+            set(rules),
+            {
+                "AIProbeDown",
+                "AIRouterProbeHTTPError",
+                "AIRouterProbeHighLatency",
+                "AIPodRestarts",
+                "AIPVCUsageHigh",
+            },
+        )
+        self.assertIn('probe_success{job=~"ai-.*"}', rules["AIProbeDown"])
+        self.assertIn('probe_http_status_code{job="ai-router"}', rules["AIRouterProbeHTTPError"])
+        self.assertIn('probe_duration_seconds{job="ai-router"}', rules["AIRouterProbeHighLatency"])
+        self.assertIn('namespace="ai"', rules["AIPodRestarts"])
+        self.assertIn("kubelet_volume_stats_used_bytes", rules["AIPVCUsageHigh"])
+
+    def test_dr_allowlist_and_neutralization_cover_ai_pvcs(self):
+        for name in ("scripts/dr-pv-remap.sh", "scripts/dr-preflight.sh"):
+            text = (ROOT / name).read_text(encoding="utf-8")
+            self.assertIn("ai/memory-data", text, name)
+            self.assertIn("ai/omniroute-data", text, name)
+        neutralize = (ROOT / "scripts/dr-neutralize.sh").read_text(encoding="utf-8")
+        self.assertIn("scale_deployments ai", neutralize)
+        self.assertIn("verify_zero_replicas ai deploy", neutralize)
+
+
 class StatusTests(unittest.TestCase):
     def test_probe_status_maps_prometheus_payload(self):
         def payload(value):

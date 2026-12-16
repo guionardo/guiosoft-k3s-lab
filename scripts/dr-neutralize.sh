@@ -69,6 +69,7 @@ scale_deployments cloudflare
 scale_deployments firecrawl
 scale_deployments lab
 scale_deployments monitoring
+scale_deployments ai
 scale_statefulsets monitoring
 
 # DaemonSets cannot be scaled. Add an impossible DR-neutralized nodeSelector to
@@ -90,6 +91,7 @@ verify_zero_replicas firecrawl deploy
 verify_zero_replicas lab deploy
 verify_zero_replicas monitoring deploy
 verify_zero_replicas monitoring sts
+verify_zero_replicas ai deploy
 
 echo "Restored cluster neutralized and postconditions verified."
 echo "Flux sources/Kustomizations/HelmReleases: suspended"

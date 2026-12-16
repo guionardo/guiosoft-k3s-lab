@@ -43,6 +43,13 @@ for pvc in "${pvcs[@]}"; do
   node="$($K get pv "$pv" -o jsonpath='{.spec.nodeAffinity.required.nodeSelectorTerms[0].matchExpressions[?(@.key=="kubernetes.io/hostname")].values[0]}')"
   [[ "$node" == "$TARGET_NODE" ]] || fail "PV $pv targets $node, expected $TARGET_NODE"
 done
+for pvc in memory-data omniroute-data; do
+  phase="$($K -n ai get pvc "$pvc" -o jsonpath='{.status.phase}' 2>/dev/null || true)"
+  [[ "$phase" == Bound ]] || fail "PVC not Bound: ai/$pvc phase=$phase"
+  pv="$($K -n ai get pvc "$pvc" -o jsonpath='{.spec.volumeName}')"
+  node="$($K get pv "$pv" -o jsonpath='{.spec.nodeAffinity.required.nodeSelectorTerms[0].matchExpressions[?(@.key=="kubernetes.io/hostname")].values[0]}')"
+  [[ "$node" == "$TARGET_NODE" ]] || fail "PV $pv targets $node, expected $TARGET_NODE"
+done
 [[ -n "$(find /var/lib/rancher/k3s/agent/images -maxdepth 1 -type f -name '*.tar' -print -quit 2>/dev/null)" ]] || fail "OCI preload missing"
 
 # Remove only disable-agent; preserve all other K3s settings and a local safety copy.

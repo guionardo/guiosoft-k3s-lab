@@ -32,7 +32,8 @@ validate() {
 
   bash -n scripts/ai-router-test.sh
   bash -n scripts/ai-memory-test.sh
-  echo "AI Router/Memory smoke script syntax: OK"
+  bash -n scripts/dr-pv-remap.sh scripts/dr-preflight.sh scripts/dr-neutralize.sh scripts/dr-activate-observability.sh
+  echo "AI Router/Memory/DR scripts syntax: OK"
 
   python3 -B -m unittest discover -s scripts/tests -p 'test_ai_hub.py' -v
 
@@ -51,6 +52,9 @@ validate() {
 
   kubectl kustomize clusters/guiosoft-info >/dev/null
   echo "Flux cluster kustomization: OK"
+
+  kubectl kustomize kubernetes/observability >/dev/null
+  echo "Observability kustomization: OK"
 
   if grep -E '^[[:space:]]*image:' "$WORKDIR/ai.yaml" | grep -vq '@sha256:'; then
     echo "error: unpinned image reference in ai hub manifests" >&2
