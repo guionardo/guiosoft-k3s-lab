@@ -1,0 +1,64 @@
+version: 1
+title: "Serviços de IA do homelab"
+description: >-
+  Catálogo dos serviços de IA privados do cluster K3s. Tudo aqui é acessível
+  apenas pela LAN 192.168.88.0/24 ou pelo tailnet; não há exposição pública.
+services:
+  - id: hub
+    name: "Portal de agentes (AI Hub)"
+    summary: >-
+      Página estática com instruções de configuração para agentes, catálogo
+      legível por máquina e status ao vivo dos serviços monitorados.
+    hostname: hub.guiosoft.info
+    url: https://hub.guiosoft.info/
+    protocol: "HTTP estático (HTTPS com certificado mkcert na LAN)"
+    auth:
+      required: false
+      note: >-
+        Sem credencial de aplicação. Acessível somente pela LAN ou pelo
+        tailnet (Tailscale).
+    endpoints:
+      - name: "Página"
+        url: https://hub.guiosoft.info/
+        description: "Instruções de configuração e status dos serviços."
+      - name: "Catálogo para agentes"
+        url: https://hub.guiosoft.info/catalog.json
+        description: "Mesmo conteúdo em JSON para consumo por agentes."
+      - name: "Status ao vivo"
+        url: https://hub.guiosoft.info/status.json
+        description: "Saúde dos serviços monitorados, atualizada a cada ~60 s."
+    examples:
+      - title: "Ler o catálogo"
+        language: shell
+        code: |
+          curl -fsS https://hub.guiosoft.info/catalog.json | jq '.services[].id'
+    dashboard: null
+    probe_job: ai-hub
+  - id: firecrawl
+    name: Firecrawl
+    summary: >-
+      API de scraping e crawling self-hosted para agentes na LAN, sem
+      dependência de serviços externos de busca.
+    hostname: firecrawl.guiosoft.info
+    url: http://firecrawl.guiosoft.info/
+    protocol: "HTTP (Firecrawl API, LAN-only)"
+    auth:
+      required: false
+      note: >-
+        Sem autenticação de aplicação no perfil LAN-only atual
+        (USE_DB_AUTHENTICATION=false). O acesso é restrito pela LAN/tailnet.
+        Se credenciais forem habilitadas no futuro, o admin as fornecerá
+        separadamente; nunca coloque chaves no portal.
+    endpoints:
+      - name: "API"
+        url: http://firecrawl.guiosoft.info
+        description: "Base da API Firecrawl (ex.: POST /v1/scrape)."
+    examples:
+      - title: "Scrape de exemplo (LAN)"
+        language: shell
+        code: |
+          curl -fsS -X POST http://firecrawl.guiosoft.info/v1/scrape \
+            -H 'Content-Type: application/json' \
+            -d '{"url":"https://example.com/"}'
+    dashboard: null
+    probe_job: null

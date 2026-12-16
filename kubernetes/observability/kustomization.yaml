@@ -20,6 +20,9 @@ configMapGenerator:
   - name: alloy-values
     files:
       - values.yaml=alloy-values.yaml
+  - name: prometheus-blackbox-exporter-values
+    files:
+      - values.yaml=blackbox-exporter-values.yaml
 generatorOptions:
   disableNameSuffixHash: true
   labels:

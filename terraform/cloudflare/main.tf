@@ -54,6 +54,23 @@ resource "cloudflare_zero_trust_tunnel_cloudflared_config" "homelab" {
         service        = "http_status:404"
         origin_request = {}
       },
+      # AI hub/router/memory are LAN-only (LAN or Tailscale, never public).
+      # Declared before their Ingresses exist for the same reason as Grafana.
+      {
+        hostname       = "hub.guiosoft.info"
+        service        = "http_status:404"
+        origin_request = {}
+      },
+      {
+        hostname       = "router.guiosoft.info"
+        service        = "http_status:404"
+        origin_request = {}
+      },
+      {
+        hostname       = "memory.guiosoft.info"
+        service        = "http_status:404"
+        origin_request = {}
+      },
       {
         hostname = "*.guiosoft.info"
         # This origin must be reachable by both the current host systemd

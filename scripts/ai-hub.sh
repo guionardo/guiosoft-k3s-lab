@@ -1,0 +1,181 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+
+ACTION="${1:-validate}"
+WORKDIR=""
+
+cleanup() {
+  if [[ -n "$WORKDIR" ]]; then
+    rm -rf "$WORKDIR"
+  fi
+}
+trap cleanup EXIT
+
+need() {
+  command -v "$1" >/dev/null 2>&1 || { echo "error: required command not found: $1" >&2; exit 1; }
+}
+
+build() {
+  need python3
+  python3 scripts/ai-hub-build.py "$@"
+}
+
+validate() {
+  need python3
+  need kubectl
+
+  echo "AI Hub validation (offline)"
+  echo
+
+  python3 -B -m unittest discover -s scripts/tests -p 'test_ai_hub.py' -v
+
+  WORKDIR="$(mktemp -d "${TMPDIR:-/tmp}/ai-hub-validate.XXXXXX")"
+
+  python3 -B scripts/ai-hub-build.py --out-dir "$WORKDIR/site" >/dev/null
+  if ! diff -ru kubernetes/apps/ai/hub/generated "$WORKDIR/site"; then
+    echo "error: committed generated site is stale; run: make ai-hub-build" >&2
+    exit 1
+  fi
+  echo "Generated site matches catalog.yaml: OK"
+
+  kubectl kustomize kubernetes/apps/ai > "$WORKDIR/ai.yaml"
+  kubectl apply --dry-run=client -f "$WORKDIR/ai.yaml" >/dev/null
+  echo "kustomize + client dry-run: OK"
+
+  kubectl kustomize clusters/guiosoft-info >/dev/null
+  echo "Flux cluster kustomization: OK"
+
+  if grep -E '^[[:space:]]*image:' "$WORKDIR/ai.yaml" | grep -vq '@sha256:'; then
+    echo "error: unpinned image reference in ai hub manifests" >&2
+    grep -E '^[[:space:]]*image:' "$WORKDIR/ai.yaml" >&2
+    exit 1
+  fi
+  echo "Image pinning by digest: OK"
+
+  kubectl kustomize kubernetes/apps/firecrawl > "$WORKDIR/firecrawl.yaml"
+  python3 -B scripts/ai-hub-validate.py \
+    --rendered "$WORKDIR/ai.yaml" \
+    --rendered "$WORKDIR/firecrawl.yaml"
+
+  echo
+  echo "AI Hub validation: OK"
+  echo "No Kubernetes or network resources were changed."
+}
+
+status() {
+  need kubectl
+  kubectl -n ai get deploy,pod,svc,ingress,probe,cm -o wide
+}
+
+resolve_ip() {
+  if command -v dig >/dev/null 2>&1; then
+    dig +short "$1" @192.168.88.1 2>/dev/null | awk '/^[0-9]+\./ {print $1; exit}'
+  elif command -v getent >/dev/null 2>&1; then
+    getent hosts "$1" 2>/dev/null | awk '{print $1; exit}'
+  fi
+}
+
+resolve_public_ip() {
+  local out=""
+  if command -v dig >/dev/null 2>&1; then
+    out="$(dig +short "$1" @1.1.1.1 2>/dev/null | awk '/^[0-9]+\./ {print $1; exit}')"
+  fi
+  if [[ -z "$out" ]] && command -v curl >/dev/null 2>&1; then
+    out="$(curl -s "https://cloudflare-dns.com/dns-query?name=$1&type=A" -H 'accept: application/dns-json' | tr ',' '\n' | awk -F'"' '/"data"/ {print $4; exit}')"
+  fi
+  printf '%s' "$out"
+}
+
+test_live() {
+  need curl
+  need python3
+
+  local host="${AI_HUB_HOST:-hub.guiosoft.info}"
+  local lan_ip="${AI_HUB_LAN_IP:-192.168.88.9}"
+  local resolve_ip="${AI_HUB_RESOLVE_IP:-$lan_ip}"
+  local wait_seconds="${AI_HUB_STATUS_WAIT:-180}"
+
+  WORKDIR="$(mktemp -d "${TMPDIR:-/tmp}/ai-hub-test.XXXXXX")"
+
+  local dns_ip
+  dns_ip="$(resolve_ip "$host" || true)"
+  if [[ "$dns_ip" == "$lan_ip" ]]; then
+    echo "split-DNS: $host -> $lan_ip (OK)"
+  elif [[ -n "${AI_HUB_RESOLVE_IP:-}" ]]; then
+    echo "warn: $host resolves to '$dns_ip' on MikroTik; continuing with --resolve $resolve_ip" >&2
+  else
+    echo "error: $host did not resolve to $lan_ip via MikroTik (got '$dns_ip'); add the split-DNS entry" >&2
+    exit 1
+  fi
+
+  local code
+  code="$(curl -sk -o "$WORKDIR/index.html" -w '%{http_code}' --resolve "$host:443:$resolve_ip" "https://$host/")"
+  if [[ "$code" != "200" ]]; then
+    echo "error: LAN https://$host/ expected 200, got $code" >&2
+    exit 1
+  fi
+  grep -q "Firecrawl" "$WORKDIR/index.html" || { echo "error: portal page does not list Firecrawl" >&2; exit 1; }
+  echo "LAN page: https://$host/ -> 200, lists Firecrawl"
+
+  code="$(curl -sk -o "$WORKDIR/catalog.json" -w '%{http_code}' --resolve "$host:443:$resolve_ip" "https://$host/catalog.json")"
+  if [[ "$code" != "200" ]]; then
+    echo "error: LAN https://$host/catalog.json expected 200, got $code" >&2
+    exit 1
+  fi
+  python3 - "$WORKDIR/catalog.json" <<'PY'
+import json, sys
+data = json.load(open(sys.argv[1]))
+ids = {s["id"] for s in data["services"]}
+hosts = {s["hostname"] for s in data["services"]}
+assert {"hub", "firecrawl"} <= ids, ids
+assert "firecrawl.guiosoft.info" in hosts, hosts
+PY
+  echo "LAN catalog.json: OK (hub + firecrawl)"
+
+  local deadline=$(( $(date +%s) + wait_seconds ))
+  while :; do
+    code="$(curl -sk -o "$WORKDIR/status.json" -w '%{http_code}' --resolve "$host:443:$resolve_ip" "https://$host/status.json" || true)"
+    if [[ "$code" == "200" ]] && python3 - "$WORKDIR/status.json" <<'PY'
+import json, sys
+data = json.load(open(sys.argv[1]))
+assert data["services"]["hub"]["status"] == "up", data
+PY
+    then
+      break
+    fi
+    if (( $(date +%s) >= deadline )); then
+      echo "error: status.json did not report hub=up within ${wait_seconds}s" >&2
+      cat "$WORKDIR/status.json" 2>/dev/null >&2 || true
+      exit 1
+    fi
+    sleep 5
+  done
+  echo "LAN status.json: hub=up"
+
+  local public_ip
+  public_ip="$(resolve_public_ip "$host")"
+  if [[ -z "$public_ip" ]]; then
+    echo "error: could not resolve public address of $host" >&2
+    exit 1
+  fi
+  code="$(curl -s -o /dev/null -w '%{http_code}' --resolve "$host:443:$public_ip" "https://$host/")"
+  if [[ "$code" != "404" ]]; then
+    echo "error: public https://$host/ expected 404, got $code" >&2
+    exit 1
+  fi
+  echo "public block: https://$host/ -> 404 (via Cloudflare $public_ip)"
+
+  echo
+  echo "AI Hub live test: OK"
+}
+
+case "$ACTION" in
+  build) build ;;
+  validate) validate ;;
+  status) status ;;
+  test) test_live ;;
+  *) echo "usage: $0 build|validate|status|test" >&2; exit 2 ;;
+esac

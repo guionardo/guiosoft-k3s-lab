@@ -135,3 +135,7 @@ spec:
       sourceRef:
         kind: HelmRepository
         name: prometheus-community
+  valuesFrom:
+    - kind: ConfigMap
+      name: prometheus-blackbox-exporter-values
+      valuesKey: values.yaml

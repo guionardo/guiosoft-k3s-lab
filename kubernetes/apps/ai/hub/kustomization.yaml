@@ -1,0 +1,18 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+configMapGenerator:
+  - name: ai-hub-site
+    files:
+      - generated/index.html
+      - generated/catalog.json
+  - name: ai-hub-nginx
+    files:
+      - nginx.conf
+  - name: ai-hub-status-script
+    files:
+      - status.py
+resources:
+  - deployment.yaml
+  - service.yaml
+  - ingress.yaml
+  - probe.yaml
