@@ -1,0 +1,26 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: memory
+  namespace: ai
+  labels:
+    app: memory
+    app.kubernetes.io/part-of: ai
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts: [memory.guiosoft.info]
+      secretName: memory-tls
+  rules:
+    - host: memory.guiosoft.info
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: memory
+                port:
+                  name: http

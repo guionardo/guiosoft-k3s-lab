@@ -86,6 +86,53 @@
 </code></pre>
     <p class="dashboard"><a href="https://router.guiosoft.info/">Dashboard</a></p>
   </section>
+  <section class="service" id="service-memory">
+    <div class="service-head">
+      <h2>Memória compartilhada (MCP Memory Service)</h2>
+      <span class="status-badge" data-service-id="memory">desconhecido</span>
+    </div>
+    <p class="summary">Serviço de memória semântica compartilhada via MCP Streamable HTTP em /mcp, REST em /api e dashboard web, persistido em SQLite-vec num PVC.</p>
+    <dl class="facts">
+      <div><dt>URL</dt><dd><a href="https://memory.guiosoft.info/">https://memory.guiosoft.info/</a></dd></div>
+      <div><dt>Hostname</dt><dd><code>memory.guiosoft.info</code></dd></div>
+      <div><dt>Protocolo</dt><dd>HTTPS (MCP Streamable HTTP /mcp + REST /api + dashboard; mkcert na LAN)</dd></div>
+      <div><dt>Credencial</dt><dd>Credencial obrigatória — API key por consumidor, emitida manualmente pelo admin; envie como Authorization: Bearer &lt;chave&gt; (ou X-API-Key). Sem credencial, /mcp e /api retornam 401; o dashboard pede a mesma chave. Nunca coloque a chave no portal.</dd></div>
+    </dl>
+    <h3>Endpoints</h3>
+    <ul class="endpoints"><li><a href="https://memory.guiosoft.info/mcp">MCP Streamable HTTP</a> <code>https://memory.guiosoft.info/mcp</code> — Endpoint MCP (JSON-RPC) para agentes; requer Bearer.</li><li><a href="https://memory.guiosoft.info/api">REST API</a> <code>https://memory.guiosoft.info/api</code> — REST para memórias e busca semântica (ex.: POST /api/memories, POST /api/search).</li><li><a href="https://memory.guiosoft.info/">Dashboard</a> <code>https://memory.guiosoft.info/</code> — Dashboard web (pede a API key).</li><li><a href="https://memory.guiosoft.info/api/health">Health check</a> <code>https://memory.guiosoft.info/api/health</code> — Retorna 200 sem autenticação (usado pelo probe).</li></ul>
+    <h3>OpenCode MCP (Streamable HTTP, LAN)</h3>
+<pre><code class="language-json">{
+  &quot;mcp&quot;: {
+    &quot;servers&quot;: {
+      &quot;memory&quot;: {
+        &quot;type&quot;: &quot;remote&quot;,
+        &quot;url&quot;: &quot;https://memory.guiosoft.info/mcp&quot;,
+        &quot;headers&quot;: {
+          &quot;Authorization&quot;: &quot;Bearer &lt;MEMORY_API_KEY&gt;&quot;
+        },
+        &quot;enabled&quot;: true
+      }
+    }
+  }
+}
+</code></pre><h3>Guardar memória (REST)</h3>
+<pre><code class="language-shell">curl -fsS -X POST https://memory.guiosoft.info/api/memories \
+  -H &quot;Authorization: Bearer $MEMORY_API_KEY&quot; \
+  -H &#x27;Content-Type: application/json&#x27; \
+  -d &#x27;{&quot;content&quot;:&quot;Exemplo de memória compartilhada do agente.&quot;,&quot;tags&quot;:[&quot;agente&quot;,&quot;exemplo&quot;]}&#x27;
+</code></pre><h3>Buscar memória (REST)</h3>
+<pre><code class="language-shell">curl -fsS -X POST https://memory.guiosoft.info/api/search \
+  -H &quot;Authorization: Bearer $MEMORY_API_KEY&quot; \
+  -H &#x27;Content-Type: application/json&#x27; \
+  -d &#x27;{&quot;query&quot;:&quot;memória compartilhada&quot;,&quot;n_results&quot;:5}&#x27;
+</code></pre><h3>Listar ferramentas MCP</h3>
+<pre><code class="language-shell">curl -fsS -X POST https://memory.guiosoft.info/mcp \
+  -H &quot;Authorization: Bearer $MEMORY_API_KEY&quot; \
+  -H &#x27;Content-Type: application/json&#x27; \
+  -d &#x27;{&quot;jsonrpc&quot;:&quot;2.0&quot;,&quot;id&quot;:1,&quot;method&quot;:&quot;tools/list&quot;}&#x27;
+</code></pre>
+    <p class="dashboard"><a href="https://memory.guiosoft.info/">Dashboard</a></p>
+  </section>
   <section class="service" id="service-firecrawl">
     <div class="service-head">
       <h2>Firecrawl</h2>
@@ -107,12 +154,14 @@
 </code></pre><h3>OpenCode MCP (firecrawl-mcp, LAN)</h3>
 <pre><code class="language-json">{
   &quot;mcp&quot;: {
-    &quot;firecrawl&quot;: {
-      &quot;type&quot;: &quot;local&quot;,
-      &quot;command&quot;: [&quot;npx&quot;, &quot;-y&quot;, &quot;firecrawl-mcp&quot;],
-      &quot;enabled&quot;: true,
-      &quot;environment&quot;: {
-        &quot;FIRECRAWL_API_URL&quot;: &quot;http://firecrawl.guiosoft.info&quot;
+    &quot;servers&quot;: {
+      &quot;firecrawl&quot;: {
+        &quot;type&quot;: &quot;local&quot;,
+        &quot;command&quot;: [&quot;npx&quot;, &quot;-y&quot;, &quot;firecrawl-mcp&quot;],
+        &quot;enabled&quot;: true,
+        &quot;environment&quot;: {
+          &quot;FIRECRAWL_API_URL&quot;: &quot;http://firecrawl.guiosoft.info&quot;
+        }
       }
     }
   }

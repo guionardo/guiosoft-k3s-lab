@@ -76,6 +76,75 @@ services:
             -d '{"model":"openrouter/openrouter/free","messages":[{"role":"user","content":"ping"}]}'
     dashboard: https://router.guiosoft.info/
     probe_job: ai-router
+  - id: memory
+    name: "Memória compartilhada (MCP Memory Service)"
+    summary: >-
+      Serviço de memória semântica compartilhada via MCP Streamable HTTP em
+      /mcp, REST em /api e dashboard web, persistido em SQLite-vec num PVC.
+    hostname: memory.guiosoft.info
+    url: https://memory.guiosoft.info/
+    protocol: "HTTPS (MCP Streamable HTTP /mcp + REST /api + dashboard; mkcert na LAN)"
+    auth:
+      required: true
+      note: >-
+        API key por consumidor, emitida manualmente pelo admin; envie como
+        Authorization: Bearer <chave> (ou X-API-Key). Sem credencial, /mcp e
+        /api retornam 401; o dashboard pede a mesma chave. Nunca coloque a
+        chave no portal.
+    endpoints:
+      - name: "MCP Streamable HTTP"
+        url: https://memory.guiosoft.info/mcp
+        description: "Endpoint MCP (JSON-RPC) para agentes; requer Bearer."
+      - name: "REST API"
+        url: https://memory.guiosoft.info/api
+        description: "REST para memórias e busca semântica (ex.: POST /api/memories, POST /api/search)."
+      - name: "Dashboard"
+        url: https://memory.guiosoft.info/
+        description: "Dashboard web (pede a API key)."
+      - name: "Health check"
+        url: https://memory.guiosoft.info/api/health
+        description: "Retorna 200 sem autenticação (usado pelo probe)."
+    examples:
+      - title: "OpenCode MCP (Streamable HTTP, LAN)"
+        language: json
+        code: |
+          {
+            "mcp": {
+              "servers": {
+                "memory": {
+                  "type": "remote",
+                  "url": "https://memory.guiosoft.info/mcp",
+                  "headers": {
+                    "Authorization": "Bearer <MEMORY_API_KEY>"
+                  },
+                  "enabled": true
+                }
+              }
+            }
+          }
+      - title: "Guardar memória (REST)"
+        language: shell
+        code: |
+          curl -fsS -X POST https://memory.guiosoft.info/api/memories \
+            -H "Authorization: Bearer $MEMORY_API_KEY" \
+            -H 'Content-Type: application/json' \
+            -d '{"content":"Exemplo de memória compartilhada do agente.","tags":["agente","exemplo"]}'
+      - title: "Buscar memória (REST)"
+        language: shell
+        code: |
+          curl -fsS -X POST https://memory.guiosoft.info/api/search \
+            -H "Authorization: Bearer $MEMORY_API_KEY" \
+            -H 'Content-Type: application/json' \
+            -d '{"query":"memória compartilhada","n_results":5}'
+      - title: "Listar ferramentas MCP"
+        language: shell
+        code: |
+          curl -fsS -X POST https://memory.guiosoft.info/mcp \
+            -H "Authorization: Bearer $MEMORY_API_KEY" \
+            -H 'Content-Type: application/json' \
+            -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
+    dashboard: https://memory.guiosoft.info/
+    probe_job: ai-memory
   - id: firecrawl
     name: Firecrawl
     summary: >-
@@ -111,12 +180,14 @@ services:
         code: |
           {
             "mcp": {
-              "firecrawl": {
-                "type": "local",
-                "command": ["npx", "-y", "firecrawl-mcp"],
-                "enabled": true,
-                "environment": {
-                  "FIRECRAWL_API_URL": "http://firecrawl.guiosoft.info"
+              "servers": {
+                "firecrawl": {
+                  "type": "local",
+                  "command": ["npx", "-y", "firecrawl-mcp"],
+                  "enabled": true,
+                  "environment": {
+                    "FIRECRAWL_API_URL": "http://firecrawl.guiosoft.info"
+                  }
                 }
               }
             }
