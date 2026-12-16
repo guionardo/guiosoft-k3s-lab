@@ -114,6 +114,8 @@ registry.guiosoft.info -> 192.168.88.9
 
 Com isso, estações da LAN resolvem o hostname para o IP interno e `scripts/registry.sh validate` exercita todas as asserções. O bloqueio público da regra do Tunnel ainda depende de `terraform apply`; até lá, a rota pública morre no próprio Traefik por causa do pin ao entrypoint `websecure`.
 
+O mesmo vale para `auth.guiosoft.info` (Keycloak) e `grafana.guiosoft.info`. O Grafana é acessado apenas pela LAN: split-DNS no MikroTik aponta o hostname para `192.168.88.9` e o Ingress do chart usa o entrypoint `websecure`. O bloqueio público (`grafana.guiosoft.info -> http_status:404`) está declarado no Tunnel, então habilitar o Ingress não expõe nada pela Internet.
+
 Por isso:
 
 - somente aplicações com Ingress explícito devem responder;

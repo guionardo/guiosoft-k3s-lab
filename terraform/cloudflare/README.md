@@ -254,6 +254,39 @@ O warning interno do Firecrawl `You're bypassing authentication` continuará esp
 
 Outros registros DNS específicos podem ser importados individualmente. Não devemos importar toda a zona de uma vez; a migração continuará incremental para manter rollback simples.
 
+## Reconstrução em outro host
+
+A Cloudflare não depende do host: Tunnel, ingress e wildcard já existem na conta. Reconstruir em outra máquina é **adotar** esses recursos e obter o token do connector — sem abrir o dashboard.
+
+```bash
+export CLOUDFLARE_API_TOKEN='...'   # Zone:DNS:Edit, Account:Tunnel:Edit, Account Settings:Read
+make tf-cloudflare-discovery        # account/zone/tunnel/record ids (não imprime token)
+# preencha terraform.tfvars com os ids; o token nunca entra em arquivo
+make tf-cloudflare-bootstrap        # init + import idempotente + plan
+make tf-cloudflare-apply            # só se o plan mostrar mudanças desejadas
+make tf-cloudflare-token            # token do connector, para o Secret do cloudflared
+```
+
+Validação depois do apply:
+
+```bash
+for host in naoexiste firecrawl auth registry grafana; do
+  printf '%-28s %s\n' "${host}.guiosoft.info" \
+    "$(curl -s -o /dev/null -w '%{http_code}' "https://${host}.guiosoft.info")"
+done
+# 404 em todos = túnel roteando (naoexiste) e bloqueio LAN-only ativo nos demais
+```
+
+O bloqueio LAN-only de `grafana`, `auth`, `firecrawl` e `registry` mora no ingress do Tunnel (Terraform), não em Access: o hostname responde 404 na Internet e continua acessível pela LAN via split-DNS.
+
+O `make tf-cloudflare-discovery` lista os registros DNS desses hostnames LAN-only. Registro que aparecer ali é drift manual (não é gerenciado pelo Terraform): apague no dashboard se o split-DNS já resolve pela LAN, ou deixe com o mesmo conteúdo do wildcard.
+
+O state é local e ignorado pelo git: em host novo **não copie** `terraform.tfstate`, rode o `import` — assim o state passa a descrever a conta real, e não um snapshot antigo.
+
+Conta nova, sem Tunnel existente: `apply` cria Tunnel, configuração e wildcard; o `import` não roda (não há nada para adotar) e `make tf-cloudflare-token` entrega o token para o primeiro host.
+
+O que o Terraform **não** cobre e continua manual: split-DNS no MikroTik, certificados mkcert, Secrets do Kubernetes e os Ingress de cada aplicação.
+
 ## Fontes
 
 - Cloudflare API Tokens / criação, TTL e Client IP filtering: https://developers.cloudflare.com/fundamentals/api/get-started/create-token/

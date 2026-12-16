@@ -1,0 +1,23 @@
+# Blackbox exporter modules.
+# http_2xx_lan_insecure keeps the default probe behavior but skips TLS
+# verification for LAN endpoints signed by the local mkcert CA (not installed
+# in the exporter container). It checks reachability, not certificate trust.
+config:
+  modules:
+    http_2xx:
+      prober: http
+      timeout: 5s
+      http:
+        valid_http_versions: ["HTTP/1.1", "HTTP/2.0"]
+        follow_redirects: true
+        preferred_ip_protocol: "ip4"
+    http_2xx_lan_insecure:
+      prober: http
+      timeout: 5s
+      http:
+        valid_http_versions: ["HTTP/1.1", "HTTP/2.0"]
+        follow_redirects: true
+        preferred_ip_protocol: "ip4"
+        valid_status_codes: [200]
+        tls_config:
+          insecure_skip_verify: true

@@ -1,6 +1,6 @@
 locals {
   zone_name    = "guiosoft.info"
-  tunnel_cname = "${var.cloudflare_tunnel_id}.cfargotunnel.com"
+  tunnel_cname = "${cloudflare_zero_trust_tunnel_cloudflared.homelab.id}.cfargotunnel.com"
 }
 
 resource "cloudflare_zero_trust_tunnel_cloudflared" "homelab" {
@@ -15,7 +15,10 @@ resource "cloudflare_zero_trust_tunnel_cloudflared" "homelab" {
 
 resource "cloudflare_zero_trust_tunnel_cloudflared_config" "homelab" {
   account_id = var.cloudflare_account_id
-  tunnel_id  = var.cloudflare_tunnel_id
+  # The resource, not var.cloudflare_tunnel_id: on a rebuild in a new account the
+  # tunnel is created first and this follows it. Adopting the existing tunnel
+  # imports it under the same address, so the resolved id does not change.
+  tunnel_id = cloudflare_zero_trust_tunnel_cloudflared.homelab.id
 
   config = {
     ingress = [
@@ -43,6 +46,31 @@ resource "cloudflare_zero_trust_tunnel_cloudflared_config" "homelab" {
         service        = "http_status:404"
         origin_request = {}
       },
+      # Grafana is LAN-only via split-DNS on MikroTik. The block is declared
+      # before its Ingress exists, so enabling the Ingress later cannot expose
+      # the dashboard through the wildcard.
+      {
+        hostname       = "grafana.guiosoft.info"
+        service        = "http_status:404"
+        origin_request = {}
+      },
+      # AI hub/router/memory are LAN-only (LAN or Tailscale, never public).
+      # Declared before their Ingresses exist for the same reason as Grafana.
+      {
+        hostname       = "hub.guiosoft.info"
+        service        = "http_status:404"
+        origin_request = {}
+      },
+      {
+        hostname       = "router.guiosoft.info"
+        service        = "http_status:404"
+        origin_request = {}
+      },
+      {
+        hostname       = "memory.guiosoft.info"
+        service        = "http_status:404"
+        origin_request = {}
+      },
       {
         hostname = "*.guiosoft.info"
         # This origin must be reachable by both the current host systemd
@@ -63,20 +91,25 @@ resource "cloudflare_zero_trust_tunnel_cloudflared_config" "homelab" {
   }
 }
 
-# The wildcard DNS record is managed outside Terraform (created during
-# initial setup). Commented out because the API token may lack read
-# permission for this specific record ID, blocking terraform apply.
-# To re-enable, ensure the token has Zone:DNS:Edit on guiosoft.info and
-# set cloudflare_wildcard_record_id to the correct record ID.
-# resource "cloudflare_dns_record" "wildcard" {
-#   zone_id = var.cloudflare_zone_id
-#   name    = "*.guiosoft.info"
-#   type    = "CNAME"
-#   content = local.tunnel_cname
-#   ttl     = 1
-#   proxied = true
-#
-#   lifecycle {
-#     prevent_destroy = true
-#   }
-# }
+# The wildcard is what makes every Traefik Ingress reachable from the internet,
+# which is why the tunnel above blocks the LAN-only hostnames first. Adopting an
+# existing account means importing this record, not creating a second one.
+resource "cloudflare_dns_record" "wildcard" {
+  zone_id = var.cloudflare_zone_id
+  name    = "*.${local.zone_name}"
+  type    = "CNAME"
+  content = local.tunnel_cname
+  ttl     = 1
+  proxied = true
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+# Connector token for the host: `terraform output -raw tunnel_token`.
+# Without it the rebuild still needs the dashboard, which is the step this removes.
+data "cloudflare_zero_trust_tunnel_cloudflared_token" "homelab" {
+  account_id = var.cloudflare_account_id
+  tunnel_id  = cloudflare_zero_trust_tunnel_cloudflared.homelab.id
+}
