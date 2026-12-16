@@ -87,20 +87,39 @@ services:
     auth:
       required: false
       note: >-
-        Sem autenticação de aplicação no perfil LAN-only atual
-        (USE_DB_AUTHENTICATION=false). O acesso é restrito pela LAN/tailnet.
-        Se credenciais forem habilitadas no futuro, o admin as fornecerá
-        separadamente; nunca coloque chaves no portal.
+        Não há credencial a obter no perfil LAN-only atual
+        (USE_DB_AUTHENTICATION=false): o acesso é restrito à LAN/tailnet e o
+        admin não precisa emitir API key. Se a autenticação nativa for
+        habilitada no futuro, o admin fornecerá a credencial separadamente;
+        nunca coloque chaves no portal.
     endpoints:
       - name: "API"
         url: http://firecrawl.guiosoft.info
         description: "Base da API Firecrawl (ex.: POST /v1/scrape)."
+      - name: "Identidade / health"
+        url: http://firecrawl.guiosoft.info/
+        description: 'Retorna 200 com {"message":"Firecrawl API"} (usado pelo probe).'
     examples:
       - title: "Scrape de exemplo (LAN)"
         language: shell
         code: |
           curl -fsS -X POST http://firecrawl.guiosoft.info/v1/scrape \
             -H 'Content-Type: application/json' \
-            -d '{"url":"https://example.com/"}'
+            -d '{"url":"https://example.com/","formats":["markdown"]}'
+      - title: "OpenCode MCP (firecrawl-mcp, LAN)"
+        language: json
+        code: |
+          {
+            "mcp": {
+              "firecrawl": {
+                "type": "local",
+                "command": ["npx", "-y", "firecrawl-mcp"],
+                "enabled": true,
+                "environment": {
+                  "FIRECRAWL_API_URL": "http://firecrawl.guiosoft.info"
+                }
+              }
+            }
+          }
     dashboard: null
-    probe_job: null
+    probe_job: ai-firecrawl

@@ -77,6 +77,11 @@ class GeneratorTests(unittest.TestCase):
         self.assertEqual(by_id["router"]["hostname"], "router.guiosoft.info")
         self.assertEqual(by_id["router"]["probe_job"], "ai-router")
         self.assertTrue(by_id["router"]["auth"]["required"])
+        self.assertEqual(by_id["firecrawl"]["probe_job"], "ai-firecrawl")
+        self.assertTrue(
+            any("FIRECRAWL_API_URL" in ex["code"] for ex in by_id["firecrawl"]["examples"]),
+            "firecrawl catalog should include an OpenCode/MCP configuration example",
+        )
 
 
 class ValidationTests(unittest.TestCase):

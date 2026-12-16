@@ -96,14 +96,27 @@
       <div><dt>URL</dt><dd><a href="http://firecrawl.guiosoft.info/">http://firecrawl.guiosoft.info/</a></dd></div>
       <div><dt>Hostname</dt><dd><code>firecrawl.guiosoft.info</code></dd></div>
       <div><dt>Protocolo</dt><dd>HTTP (Firecrawl API, LAN-only)</dd></div>
-      <div><dt>Credencial</dt><dd>Sem credencial de aplicação — Sem autenticação de aplicação no perfil LAN-only atual (USE_DB_AUTHENTICATION=false). O acesso é restrito pela LAN/tailnet. Se credenciais forem habilitadas no futuro, o admin as fornecerá separadamente; nunca coloque chaves no portal.</dd></div>
+      <div><dt>Credencial</dt><dd>Sem credencial de aplicação — Não há credencial a obter no perfil LAN-only atual (USE_DB_AUTHENTICATION=false): o acesso é restrito à LAN/tailnet e o admin não precisa emitir API key. Se a autenticação nativa for habilitada no futuro, o admin fornecerá a credencial separadamente; nunca coloque chaves no portal.</dd></div>
     </dl>
     <h3>Endpoints</h3>
-    <ul class="endpoints"><li><a href="http://firecrawl.guiosoft.info">API</a> <code>http://firecrawl.guiosoft.info</code> — Base da API Firecrawl (ex.: POST /v1/scrape).</li></ul>
+    <ul class="endpoints"><li><a href="http://firecrawl.guiosoft.info">API</a> <code>http://firecrawl.guiosoft.info</code> — Base da API Firecrawl (ex.: POST /v1/scrape).</li><li><a href="http://firecrawl.guiosoft.info/">Identidade / health</a> <code>http://firecrawl.guiosoft.info/</code> — Retorna 200 com {&quot;message&quot;:&quot;Firecrawl API&quot;} (usado pelo probe).</li></ul>
     <h3>Scrape de exemplo (LAN)</h3>
 <pre><code class="language-shell">curl -fsS -X POST http://firecrawl.guiosoft.info/v1/scrape \
   -H &#x27;Content-Type: application/json&#x27; \
-  -d &#x27;{&quot;url&quot;:&quot;https://example.com/&quot;}&#x27;
+  -d &#x27;{&quot;url&quot;:&quot;https://example.com/&quot;,&quot;formats&quot;:[&quot;markdown&quot;]}&#x27;
+</code></pre><h3>OpenCode MCP (firecrawl-mcp, LAN)</h3>
+<pre><code class="language-json">{
+  &quot;mcp&quot;: {
+    &quot;firecrawl&quot;: {
+      &quot;type&quot;: &quot;local&quot;,
+      &quot;command&quot;: [&quot;npx&quot;, &quot;-y&quot;, &quot;firecrawl-mcp&quot;],
+      &quot;enabled&quot;: true,
+      &quot;environment&quot;: {
+        &quot;FIRECRAWL_API_URL&quot;: &quot;http://firecrawl.guiosoft.info&quot;
+      }
+    }
+  }
+}
 </code></pre>
     
   </section>
