@@ -19,9 +19,10 @@ data:
   APP_LOG_LEVEL: "info"
   REQUIRE_API_KEY: "true"
   SHUTDOWN_TIMEOUT_MS: "30000"
-  # Keep in sync with resources.limits.memory in deployment.yaml.
-  OMNIROUTE_MEMORY_MB: "1536"
-  NODE_OPTIONS: "--max-old-space-size=1536"
+  # Measured peak ~675 MiB on this single-node lab (2026-12-16); keep the V8 heap
+  # below resources.limits.memory in deployment.yaml with headroom for memory service.
+  OMNIROUTE_MEMORY_MB: "1024"
+  NODE_OPTIONS: "--max-old-space-size=1024"
   REDIS_URL: "redis://redis:6379"
   AUTH_COOKIE_SECURE: "true"
   ALLOW_API_KEY_REVEAL: "false"
