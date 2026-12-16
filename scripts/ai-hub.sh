@@ -99,7 +99,7 @@ test_live() {
   local host="${AI_HUB_HOST:-hub.guiosoft.info}"
   local lan_ip="${AI_HUB_LAN_IP:-192.168.88.9}"
   local resolve_ip="${AI_HUB_RESOLVE_IP:-$lan_ip}"
-  local wait_seconds="${AI_HUB_STATUS_WAIT:-180}"
+  local wait_seconds="${AI_HUB_STATUS_WAIT:-240}"
 
   WORKDIR="$(mktemp -d "${TMPDIR:-/tmp}/ai-hub-test.XXXXXX")"
 
@@ -146,21 +146,39 @@ import json, sys
 data = json.load(open(sys.argv[1]))
 assert data["services"]["hub"]["status"] == "up", data
 assert data["services"]["router"]["status"] == "up", data
+assert data["services"]["firecrawl"]["status"] == "up", data
 PY
     then
       break
     fi
     if (( $(date +%s) >= deadline )); then
-      echo "error: status.json did not report hub=up and router=up within ${wait_seconds}s" >&2
+      echo "error: status.json did not report hub=up, router=up and firecrawl=up within ${wait_seconds}s" >&2
       cat "$WORKDIR/status.json" 2>/dev/null >&2 || true
       exit 1
     fi
     sleep 5
   done
-  echo "LAN status.json: hub=up router=up"
+  echo "LAN status.json: hub=up router=up firecrawl=up"
+
+  local fc_code
+  fc_code="$(curl -sS --max-time 120 -o "$WORKDIR/firecrawl.json" -w '%{http_code}' \
+    -X POST http://firecrawl.guiosoft.info/v1/scrape \
+    -H 'Content-Type: application/json' \
+    -d '{"url":"https://example.com/","formats":["markdown"]}' || true)"
+  if [[ "$fc_code" != "200" ]] || ! python3 - "$WORKDIR/firecrawl.json" <<'PY'
+import json, sys
+data = json.load(open(sys.argv[1]))
+assert data.get("success") is True, data
+assert ((data.get("data") or {}).get("markdown") or "").strip(), "empty markdown"
+PY
+  then
+    echo "error: LAN Firecrawl POST /v1/scrape failed (HTTP $fc_code)" >&2
+    exit 1
+  fi
+  echo "LAN firecrawl /v1/scrape: 200 success=true"
 
   local public_ip check_host
-  for check_host in "$host" router.guiosoft.info; do
+  for check_host in "$host" router.guiosoft.info firecrawl.guiosoft.info; do
     public_ip="$(resolve_public_ip "$check_host")"
     if [[ -z "$public_ip" ]]; then
       echo "error: could not resolve public address of $check_host" >&2

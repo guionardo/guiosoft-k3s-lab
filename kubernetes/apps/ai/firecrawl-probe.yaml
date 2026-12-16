@@ -1,0 +1,17 @@
+apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata:
+  name: ai-firecrawl
+  namespace: ai
+  labels:
+    release: kube-prometheus-stack
+spec:
+  jobName: ai-firecrawl
+  interval: 60s
+  module: http_2xx
+  prober:
+    url: prometheus-blackbox-exporter.monitoring.svc.cluster.local:9115
+  targets:
+    staticConfig:
+      static:
+        - http://firecrawl.guiosoft.info/
