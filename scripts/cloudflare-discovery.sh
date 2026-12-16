@@ -47,7 +47,7 @@ printf '\n'
 # block, not the record. Anything listed here should match the wildcard content
 # or be deleted in the dashboard.
 printf 'DNS records for LAN-only hostnames\n'
-for host in registry firecrawl auth grafana; do
+for host in registry firecrawl auth grafana hub router memory; do
   records_json="$(api_get "${API_BASE}/zones/${zone_id}/dns_records?name=${host}.${ZONE_NAME}")"
   jq -r --arg host "${host}.${ZONE_NAME}" \
     'if (.result | length) == 0 then "  \($host): none"
