@@ -66,17 +66,25 @@ class GeneratorTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             builder.validate_and_normalize(doc)
 
-    def test_repository_catalog_loads_with_router_and_firecrawl(self):
+    def test_repository_catalog_loads_with_memory_router_and_firecrawl(self):
         doc = builder.validate_and_normalize(
             builder.load_yaml(ROOT / "kubernetes/apps/ai/hub/catalog.yaml")
         )
         by_id = {svc["id"]: svc for svc in doc["services"]}
         self.assertIn("hub", by_id)
         self.assertIn("router", by_id)
+        self.assertIn("memory", by_id)
         self.assertIn("firecrawl", by_id)
         self.assertEqual(by_id["router"]["hostname"], "router.guiosoft.info")
         self.assertEqual(by_id["router"]["probe_job"], "ai-router")
         self.assertTrue(by_id["router"]["auth"]["required"])
+        self.assertEqual(by_id["memory"]["hostname"], "memory.guiosoft.info")
+        self.assertEqual(by_id["memory"]["probe_job"], "ai-memory")
+        self.assertTrue(by_id["memory"]["auth"]["required"])
+        self.assertTrue(
+            any("memory.guiosoft.info/mcp" in ep["url"] for ep in by_id["memory"]["endpoints"]),
+            "memory catalog should expose the MCP endpoint",
+        )
         self.assertEqual(by_id["firecrawl"]["probe_job"], "ai-firecrawl")
         self.assertTrue(
             any("FIRECRAWL_API_URL" in ex["code"] for ex in by_id["firecrawl"]["examples"]),

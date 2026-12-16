@@ -31,7 +31,8 @@ validate() {
   echo
 
   bash -n scripts/ai-router-test.sh
-  echo "AI Router smoke script syntax: OK"
+  bash -n scripts/ai-memory-test.sh
+  echo "AI Router/Memory smoke script syntax: OK"
 
   python3 -B -m unittest discover -s scripts/tests -p 'test_ai_hub.py' -v
 
@@ -121,7 +122,8 @@ test_live() {
     exit 1
   fi
   grep -q "Firecrawl" "$WORKDIR/index.html" || { echo "error: portal page does not list Firecrawl" >&2; exit 1; }
-  echo "LAN page: https://$host/ -> 200, lists Firecrawl"
+  grep -q "memory.guiosoft.info" "$WORKDIR/index.html" || { echo "error: portal page does not list memory" >&2; exit 1; }
+  echo "LAN page: https://$host/ -> 200, lists memory and Firecrawl"
 
   code="$(curl -sk -o "$WORKDIR/catalog.json" -w '%{http_code}' --resolve "$host:443:$resolve_ip" "https://$host/catalog.json")"
   if [[ "$code" != "200" ]]; then
@@ -133,10 +135,10 @@ import json, sys
 data = json.load(open(sys.argv[1]))
 ids = {s["id"] for s in data["services"]}
 hosts = {s["hostname"] for s in data["services"]}
-assert {"hub", "router", "firecrawl"} <= ids, ids
-assert {"hub.guiosoft.info", "router.guiosoft.info", "firecrawl.guiosoft.info"} <= hosts, hosts
+assert {"hub", "router", "memory", "firecrawl"} <= ids, ids
+assert {"hub.guiosoft.info", "router.guiosoft.info", "memory.guiosoft.info", "firecrawl.guiosoft.info"} <= hosts, hosts
 PY
-  echo "LAN catalog.json: OK (hub + router + firecrawl)"
+  echo "LAN catalog.json: OK (hub + router + memory + firecrawl)"
 
   local deadline=$(( $(date +%s) + wait_seconds ))
   while :; do
@@ -147,18 +149,19 @@ data = json.load(open(sys.argv[1]))
 assert data["services"]["hub"]["status"] == "up", data
 assert data["services"]["router"]["status"] == "up", data
 assert data["services"]["firecrawl"]["status"] == "up", data
+assert data["services"]["memory"]["status"] == "up", data
 PY
     then
       break
     fi
     if (( $(date +%s) >= deadline )); then
-      echo "error: status.json did not report hub=up, router=up and firecrawl=up within ${wait_seconds}s" >&2
+      echo "error: status.json did not report hub, router, firecrawl and memory up within ${wait_seconds}s" >&2
       cat "$WORKDIR/status.json" 2>/dev/null >&2 || true
       exit 1
     fi
     sleep 5
   done
-  echo "LAN status.json: hub=up router=up firecrawl=up"
+  echo "LAN status.json: hub=up router=up firecrawl=up memory=up"
 
   local fc_code
   fc_code="$(curl -sS --max-time 120 -o "$WORKDIR/firecrawl.json" -w '%{http_code}' \
@@ -178,7 +181,7 @@ PY
   echo "LAN firecrawl /v1/scrape: 200 success=true"
 
   local public_ip check_host
-  for check_host in "$host" router.guiosoft.info firecrawl.guiosoft.info; do
+  for check_host in "$host" router.guiosoft.info firecrawl.guiosoft.info memory.guiosoft.info; do
     public_ip="$(resolve_public_ip "$check_host")"
     if [[ -z "$public_ip" ]]; then
       echo "error: could not resolve public address of $check_host" >&2

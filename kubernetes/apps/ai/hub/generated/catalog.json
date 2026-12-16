@@ -90,6 +90,64 @@
       "probe_job": "ai-router"
     },
     {
+      "id": "memory",
+      "name": "Memória compartilhada (MCP Memory Service)",
+      "summary": "Serviço de memória semântica compartilhada via MCP Streamable HTTP em /mcp, REST em /api e dashboard web, persistido em SQLite-vec num PVC.",
+      "hostname": "memory.guiosoft.info",
+      "url": "https://memory.guiosoft.info/",
+      "protocol": "HTTPS (MCP Streamable HTTP /mcp + REST /api + dashboard; mkcert na LAN)",
+      "auth": {
+        "required": true,
+        "note": "API key por consumidor, emitida manualmente pelo admin; envie como Authorization: Bearer <chave> (ou X-API-Key). Sem credencial, /mcp e /api retornam 401; o dashboard pede a mesma chave. Nunca coloque a chave no portal."
+      },
+      "endpoints": [
+        {
+          "name": "MCP Streamable HTTP",
+          "url": "https://memory.guiosoft.info/mcp",
+          "description": "Endpoint MCP (JSON-RPC) para agentes; requer Bearer."
+        },
+        {
+          "name": "REST API",
+          "url": "https://memory.guiosoft.info/api",
+          "description": "REST para memórias e busca semântica (ex.: POST /api/memories, POST /api/search)."
+        },
+        {
+          "name": "Dashboard",
+          "url": "https://memory.guiosoft.info/",
+          "description": "Dashboard web (pede a API key)."
+        },
+        {
+          "name": "Health check",
+          "url": "https://memory.guiosoft.info/api/health",
+          "description": "Retorna 200 sem autenticação (usado pelo probe)."
+        }
+      ],
+      "examples": [
+        {
+          "title": "OpenCode MCP (Streamable HTTP, LAN)",
+          "language": "json",
+          "code": "{\n  \"mcp\": {\n    \"servers\": {\n      \"memory\": {\n        \"type\": \"remote\",\n        \"url\": \"https://memory.guiosoft.info/mcp\",\n        \"headers\": {\n          \"Authorization\": \"Bearer <MEMORY_API_KEY>\"\n        },\n        \"enabled\": true\n      }\n    }\n  }\n}\n"
+        },
+        {
+          "title": "Guardar memória (REST)",
+          "language": "shell",
+          "code": "curl -fsS -X POST https://memory.guiosoft.info/api/memories \\\n  -H \"Authorization: Bearer $MEMORY_API_KEY\" \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"content\":\"Exemplo de memória compartilhada do agente.\",\"tags\":[\"agente\",\"exemplo\"]}'\n"
+        },
+        {
+          "title": "Buscar memória (REST)",
+          "language": "shell",
+          "code": "curl -fsS -X POST https://memory.guiosoft.info/api/search \\\n  -H \"Authorization: Bearer $MEMORY_API_KEY\" \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"query\":\"memória compartilhada\",\"n_results\":5}'\n"
+        },
+        {
+          "title": "Listar ferramentas MCP",
+          "language": "shell",
+          "code": "curl -fsS -X POST https://memory.guiosoft.info/mcp \\\n  -H \"Authorization: Bearer $MEMORY_API_KEY\" \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}'\n"
+        }
+      ],
+      "dashboard": "https://memory.guiosoft.info/",
+      "probe_job": "ai-memory"
+    },
+    {
       "id": "firecrawl",
       "name": "Firecrawl",
       "summary": "API de scraping e crawling self-hosted para agentes na LAN, sem dependência de serviços externos de busca.",
@@ -121,7 +179,7 @@
         {
           "title": "OpenCode MCP (firecrawl-mcp, LAN)",
           "language": "json",
-          "code": "{\n  \"mcp\": {\n    \"firecrawl\": {\n      \"type\": \"local\",\n      \"command\": [\"npx\", \"-y\", \"firecrawl-mcp\"],\n      \"enabled\": true,\n      \"environment\": {\n        \"FIRECRAWL_API_URL\": \"http://firecrawl.guiosoft.info\"\n      }\n    }\n  }\n}\n"
+          "code": "{\n  \"mcp\": {\n    \"servers\": {\n      \"firecrawl\": {\n        \"type\": \"local\",\n        \"command\": [\"npx\", \"-y\", \"firecrawl-mcp\"],\n        \"enabled\": true,\n        \"environment\": {\n          \"FIRECRAWL_API_URL\": \"http://firecrawl.guiosoft.info\"\n        }\n      }\n    }\n  }\n}\n"
         }
       ],
       "dashboard": null,

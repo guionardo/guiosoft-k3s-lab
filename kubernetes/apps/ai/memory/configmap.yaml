@@ -1,0 +1,29 @@
+# Non-secret configuration for mcp-memory-service (HTTP/MCP mode).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: memory-config
+  namespace: ai
+data:
+  MCP_MODE: "http"
+  MCP_HTTP_ENABLED: "true"
+  MCP_HTTP_HOST: "0.0.0.0"
+  MCP_HTTP_PORT: "8000"
+  MCP_MEMORY_STORAGE_BACKEND: "sqlite_vec"
+  MCP_MEMORY_BASE_DIR: "/app/data"
+  MCP_MEMORY_SQLITE_PATH: "/app/data/sqlite_vec.db"
+  MCP_MEMORY_BACKUPS_PATH: "/app/data/backups"
+  MCP_MEMORY_SQLITE_PRAGMAS: "journal_mode=WAL,busy_timeout=15000,cache_size=20000"
+  MCP_MEMORY_USE_ONNX: "true"
+  MCP_EMBEDDING_MODEL: "all-MiniLM-L6-v2"
+  # Optional quality/rerank models are disabled to keep the homelab footprint small.
+  MCP_QUALITY_SYSTEM_ENABLED: "false"
+  MCP_MDNS_ENABLED: "false"
+  MCP_OAUTH_ENABLED: "false"
+  MCP_ALLOW_ANONYMOUS_ACCESS: "false"
+  MCP_CORS_ORIGINS: "https://memory.guiosoft.info"
+  # Keep the ONNX model cache and app cache inside the writable PVC.
+  HOME: "/app/data"
+  PYTHONDONTWRITEBYTECODE: "1"
+  PYTHONUNBUFFERED: "1"
+  LOG_LEVEL: "INFO"

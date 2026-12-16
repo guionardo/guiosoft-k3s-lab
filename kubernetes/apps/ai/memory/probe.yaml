@@ -1,0 +1,17 @@
+apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata:
+  name: ai-memory
+  namespace: ai
+  labels:
+    release: kube-prometheus-stack
+spec:
+  jobName: ai-memory
+  interval: 60s
+  module: http_2xx_lan_insecure
+  prober:
+    url: prometheus-blackbox-exporter.monitoring.svc.cluster.local:9115
+  targets:
+    staticConfig:
+      static:
+        - https://memory.guiosoft.info/api/health
