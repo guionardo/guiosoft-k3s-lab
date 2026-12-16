@@ -16,15 +16,26 @@ if [[ "$STAGE" == restored || "$STAGE" == full ]] && $api; then
   check_suspended(){ local kind="$1" label="$2" baditems; baditems="$(k3s kubectl get "$kind" -A -o json 2>/dev/null | python3 -c 'import json,sys; d=json.load(sys.stdin); print(" ".join(i["metadata"]["namespace"]+"/"+i["metadata"]["name"] for i in d.get("items",[]) if i.get("spec",{}).get("suspend") is not True))' 2>/dev/null || true)"; [[ -z "$baditems" ]] && ok "$label suspended" || bad "$label not suspended: $baditems"; }
   check_zero(){ local ns="$1" kind="$2"; local offenders; offenders="$(k3s kubectl -n "$ns" get "$kind" -o json 2>/dev/null | python3 -c 'import json,sys; d=json.load(sys.stdin); print(" ".join(i["metadata"]["name"]+"="+str(i.get("spec",{}).get("replicas",1)) for i in d.get("items",[]) if i.get("spec",{}).get("replicas",1)!=0))' 2>/dev/null || true)"; [[ -z "$offenders" ]] && ok "$ns $kind neutralized" || bad "$ns $kind still active: $offenders"; }
   check_suspended gitrepositories.source.toolkit.fluxcd.io "Flux GitRepositories"; check_suspended kustomizations.kustomize.toolkit.fluxcd.io "Flux Kustomizations"; check_suspended helmreleases.helm.toolkit.fluxcd.io "HelmReleases"
-  check_zero cloudflare deployments; check_zero firecrawl deployments; check_zero lab deployments
+  check_zero cloudflare deployments; check_zero firecrawl deployments; check_zero lab deployments; check_zero ai deployments
   if [[ "$STAGE" == restored ]]; then check_zero monitoring deployments; check_zero monitoring statefulsets; grep -Eq '^[[:space:]]*disable-agent:[[:space:]]*true' /etc/rancher/k3s/config.yaml 2>/dev/null && ok "restored cluster remains agentless" || bad "restored cluster is not agentless"; fi
   bad_ds="$(k3s kubectl -n monitoring get ds -o json 2>/dev/null | python3 -c 'import json,sys; d=json.load(sys.stdin); print(" ".join(i["metadata"]["name"] for i in d.get("items",[]) if i.get("spec",{}).get("template",{}).get("spec",{}).get("nodeSelector",{}).get("guiosoft.info/dr-neutralized")!="true"))' 2>/dev/null || true)"; [[ -z "$bad_ds" ]] && ok "monitoring DaemonSets neutralized" || bad "monitoring DaemonSets schedulable: $bad_ds"
 fi
 
 if [[ "$STAGE" == full ]] && $api; then
   grep -Eq '^[[:space:]]*disable-agent:[[:space:]]*true' /etc/rancher/k3s/config.yaml 2>/dev/null && bad "full stage unexpectedly agentless" || ok "K3s agent enabled"
-  pvs=(pvc-48b7913e-2e62-4b89-91d4-145121771818 pvc-7cf83415-c71c-473a-a4a6-8e388f86e806 pvc-7feb8dc4-5fd4-4e3f-8360-5b7006f56cf3 pvc-bbc1967b-f79d-4f3d-b6b4-27d49bf6a750)
-  for pv in "${pvs[@]}"; do phase="$(k3s kubectl get pv "$pv" -o jsonpath='{.status.phase}' 2>/dev/null || true)"; path="$(k3s kubectl get pv "$pv" -o jsonpath='{.spec.local.path}' 2>/dev/null || true)"; node="$(k3s kubectl get pv "$pv" -o jsonpath='{.spec.nodeAffinity.required.nodeSelectorTerms[0].matchExpressions[0].values[0]}' 2>/dev/null || true)"; [[ "$phase" == Bound && "$node" == "$TARGET_NODE" && "$path" == "$PV_TARGET_ROOT/"* && -d "$path" ]] && ok "PV $pv recovered" || bad "PV $pv invalid: phase=$phase node=$node path=$path"; done
+  recovery_targets=(monitoring/storage-tempo-0 monitoring/prometheus-kube-prometheus-stack-prometheus-db-prometheus-kube-prometheus-stack-prometheus-0 monitoring/storage-loki-0 monitoring/storage-kube-prometheus-stack-grafana-0 ai/memory-data ai/omniroute-data)
+  for target in "${recovery_targets[@]}"; do
+    ns="${target%%/*}"; pvc="${target#*/}"
+    pv="$(k3s kubectl -n "$ns" get pvc "$pvc" -o jsonpath='{.spec.volumeName}' 2>/dev/null || true)"
+    phase=""; path=""; node=""
+    if [[ -n "$pv" ]]; then
+      phase="$(k3s kubectl get pv "$pv" -o jsonpath='{.status.phase}' 2>/dev/null || true)"
+      path="$(k3s kubectl get pv "$pv" -o jsonpath='{.spec.local.path}' 2>/dev/null || true)"
+      node="$(k3s kubectl get pv "$pv" -o jsonpath='{.spec.nodeAffinity.required.nodeSelectorTerms[0].matchExpressions[0].values[0]}' 2>/dev/null || true)"
+    fi
+    [[ -n "$pv" && "$phase" == Bound && "$node" == "$TARGET_NODE" && "$path" == "$PV_TARGET_ROOT/"* && -d "$path" ]] && ok "PVC $target recovered (PV $pv)" || bad "PVC $target invalid: pv=$pv phase=$phase node=$node path=$path"
+  done
+  check_zero ai deployments
   registry_pvs="$(k3s kubectl get pv -o json 2>/dev/null | python3 -c 'import json,sys; d=json.load(sys.stdin); print(" ".join(i["metadata"]["name"] for i in d.get("items",[]) if (i.get("spec",{}).get("claimRef") or {}).get("namespace")=="registry"))' 2>/dev/null || true)"; [[ -z "$registry_pvs" ]] && ok "registry cache PV absent from DR set" || bad "registry cache PV present in DR set: $registry_pvs"
   workloads=(tempo-0 kube-prometheus-stack-grafana-0 loki-0 prometheus-kube-prometheus-stack-prometheus-0); for pod in "${workloads[@]}"; do ready="$(k3s kubectl -n monitoring get pod "$pod" -o json 2>/dev/null | python3 -c 'import json,sys;p=json.load(sys.stdin);c=p.get("status",{}).get("containerStatuses",[]);print("true" if c and all(x.get("ready") for x in c) else "false")' 2>/dev/null || true)"; [[ "$ready" == true ]] && ok "workload ready: $pod" || bad "workload not ready: $pod"; done
   [[ -d "$K3S_DATA_DIR/agent/images" && -n "$(find "$K3S_DATA_DIR/agent/images" -maxdepth 1 -type f -name '*.tar' -print -quit 2>/dev/null)" ]] && ok "native OCI preload present" || bad "native OCI preload missing"

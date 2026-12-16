@@ -68,6 +68,35 @@ DR_PV_TARGET_NODE=$(hostname -s)
 
 Override them explicitly when the production or recovery host uses a different layout.
 
+### AI service PVCs
+
+`ai/memory-data` (SQLite-vec, ONNX model cache and internal backups) and
+`ai/omniroute-data` (OmniRoute SQLite and runtime configuration) are included in
+the persistent-volume Restic snapshot and in the DR recovery allowlist used by
+`scripts/dr-pv-remap.sh` and `scripts/dr-preflight.sh`. The isolated rehearsal set
+is therefore six PVCs: four monitoring PVCs plus `ai/memory-data` and
+`ai/omniroute-data`. `ai/redis-data` is a disposable rate-limiter cache and is
+kept outside the isolated rehearsal set, although it remains in the full Restic
+PV snapshot.
+
+The standard isolated DR flow imports the PV archive and remaps all allowlisted
+PVCs. `scripts/dr-neutralize.sh` scales the `ai` Deployments to zero before the
+remap and `scripts/dr-activate-observability.sh` only starts monitoring
+workloads; the AI workloads stay at zero replicas. After the DR target is
+activated, verify the `ai/memory-data` and `ai/omniroute-data` PVCs are Bound to
+the DR node and then start `memory` and `omniroute` one at a time (both use
+`Recreate`; never run two writers on the same SQLite volume). `memory` can
+re-download the ONNX model cache if it is absent; the SQLite database and WAL are
+the authoritative data. For `omniroute`, restore the SOPS
+`omniroute-secrets` as well: losing `STORAGE_ENCRYPTION_KEY` makes stored
+provider connections unreadable.
+
+`scripts/k3s-pv-backup-r2.sh` snapshots the entire `/mnt/store1/k3s/local-path`
+root except the disposable `registry/registry-data` directory, so new PVCs are
+included automatically without an include list. The routine Restic/R2 timer
+already writes the `k3s-persistent-volumes` snapshot covered by
+`dr-recovery-set-materialize.sh`.
+
 ## Registry cache exclusion
 
 The LAN-only OCI registry (Zot, namespace `registry`) keeps its blobs in the local-path PVC `registry/registry-data`. This volume is a **disposable cache and is excluded from the persistent-volume Restic snapshot**: `scripts/k3s-pv-backup-r2.sh` resolves the PV directory from the live PVC `claimRef` and passes it to `restic backup --exclude`, so the exclusion survives PVC reprovisioning; any resolution failure other than an absent PVC aborts the backup loudly. `scripts/dr-preflight.sh` asserts that no registry PV is part of the DR recovery set and fails when one appears.

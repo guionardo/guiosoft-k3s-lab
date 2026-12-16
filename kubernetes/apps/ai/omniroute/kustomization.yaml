@@ -9,4 +9,3 @@ resources:
   - redis-pvc.yaml
   - redis.yaml
   - probe.yaml
-  - alerts.yaml

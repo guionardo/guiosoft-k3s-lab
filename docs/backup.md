@@ -186,6 +186,14 @@ Cada persistência deverá ser classificada em uma destas categorias:
 
 Para bancos de dados, não vamos tratar cópia crua dos arquivos de um banco em execução como estratégia principal de backup.
 
+Classificação dos PVCs do namespace `ai`:
+
+| PVC | Classificação | Estratégia |
+| --- | --- | --- |
+| `ai/memory-data` | file-oriented (SQLite-vec + cache ONNX) | snapshot Restic de PVs + allowlist de DR; backup diário interno em `/app/data/backups`; cache do modelo pode ser rebaixado |
+| `ai/omniroute-data` | file-oriented (SQLite) | snapshot Restic de PVs + allowlist de DR; preservar `STORAGE_ENCRYPTION_KEY` no Secret SOPS para decifrar conexões de provedores |
+| `ai/redis-data` | cache descartável | incluído no snapshot de PVs, mas fora do recovery set isolado; perde contadores de rate limit sem perda de dados de negócio |
+
 ## Futuro multi-node
 
 O script atual aborta quando encontra embedded etcd. Quando o laboratório evoluir para múltiplos servidores K3s, a estratégia deverá mudar para `k3s etcd-snapshot` e o fluxo oficial de snapshot/restore do embedded etcd.

@@ -65,6 +65,7 @@ required_patterns=(
   'Kubernetes / Compute Resources / Node (Pods)'
   'Node Exporter / Nodes'
   'OTel Go Demo - Application Metrics'
+  'AI Services - Homelab'
 )
 
 for title in "${required_patterns[@]}"; do
