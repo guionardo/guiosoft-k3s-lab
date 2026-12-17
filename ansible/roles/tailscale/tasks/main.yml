@@ -120,14 +120,32 @@
   ansible.builtin.set_fact:
     tailscale_needs_up: "{{ tailscale_backend_state_before != 'Running' or (tailscale_missing_routes | length) > 0 }}"
 
-- name: Require an auth key when Tailscale login is needed
+- name: Normalize Tailscale auth key
+  ansible.builtin.set_fact:
+    tailscale_auth_key_normalized: "{{ tailscale_auth_key | default('') | trim }}"
+  no_log: true
+
+- name: Require a node auth key when Tailscale login is needed
   ansible.builtin.assert:
     that:
-      - tailscale_auth_key | default('') | length > 0
+      - tailscale_auth_key_normalized | length > 0
     fail_msg: >-
       Tailscale is not logged in. Export TAILSCALE_AUTH_KEY with an expiring
-      auth key kept outside Git and re-run, or complete interactive
+      node auth key kept outside Git and re-run, or complete interactive
       `sudo tailscale up --advertise-routes={{ tailscale_advertise_routes }}`.
+  when:
+    - tailscale_needs_up | bool
+    - tailscale_backend_state_before != 'Running'
+
+- name: Validate Tailscale node auth key format
+  ansible.builtin.assert:
+    that:
+      - tailscale_auth_key_normalized is match('^tskey-auth-')
+    fail_msg: >-
+      TAILSCALE_AUTH_KEY is not a Tailscale node auth key (expected prefix
+      tskey-auth-). API access tokens (tskey-api-) and OAuth client secrets
+      cannot authenticate a node. Create an expiring auth key in the Tailscale
+      admin console under Settings -> Keys -> Auth keys, not an API access token.
   when:
     - tailscale_needs_up | bool
     - tailscale_backend_state_before != 'Running'
@@ -136,7 +154,7 @@
   block:
     - name: Create temporary Tailscale auth key file
       ansible.builtin.copy:
-        content: "{{ tailscale_auth_key }}"
+        content: "{{ tailscale_auth_key_normalized }}"
         dest: /root/.tailscale-authkey
         owner: root
         group: root
@@ -158,7 +176,7 @@
       ansible.builtin.fail:
         msg: >-
           tailscale up failed (rc={{ (tailscale_up_result | default({})).rc | default('unknown') }}):
-          {{ (((tailscale_up_result | default({})).stderr | default('') ~ ' ' ~ (tailscale_up_result | default({})).stdout | default('')) | replace(tailscale_auth_key, '<redacted>')) if (tailscale_auth_key | default('') | length > 0) else ((tailscale_up_result | default({})).stderr | default('') ~ ' ' ~ (tailscale_up_result | default({})).stdout | default('')) }}
+          {{ (((tailscale_up_result | default({})).stderr | default('') ~ ' ' ~ (tailscale_up_result | default({})).stdout | default('')) | replace(tailscale_auth_key_normalized, '<redacted>')) if (tailscale_auth_key_normalized | default('') | length > 0) else ((tailscale_up_result | default({})).stderr | default('') ~ ' ' ~ (tailscale_up_result | default({})).stdout | default('')) }}
       when:
         - tailscale_needs_up | bool
         - ((tailscale_up_result | default({})).rc | default(1)) != 0

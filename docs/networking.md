@@ -154,6 +154,8 @@ make preflight
 make tailscale-status
 ```
 
+A variável deve conter uma **auth key de nó** (`tskey-auth-...`), criada em **Settings -> Keys -> Auth keys** no admin console. Tokens de API (`tskey-api-...`) e client secrets OAuth não autenticam um nó e são rejeitados pelo Tailscale/role.
+
 Para rebuild, criar uma nova auth key expirável no admin console do Tailscale; a identidade do dispositivo fica no host (fora do repositório) e não deve ser copiada para o Git.
 
 ### Aprovação manual no tailnet
