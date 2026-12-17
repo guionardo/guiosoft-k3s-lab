@@ -124,12 +124,16 @@ Restic aplica retenção remota e prune
 A retenção remota padrão é:
 
 ```yaml
-restic_r2_keep_daily: 14
-restic_r2_keep_weekly: 8
-restic_r2_keep_monthly: 12
+restic_r2_keep_daily: 7
+restic_r2_keep_weekly: 4
+restic_r2_keep_monthly: 2
 ```
 
 O prune remoto é feito pelo Restic, não por lifecycle arbitrário do bucket R2. Isso evita apagar objetos internos ainda referenciados por snapshots válidos.
+
+A retenção é aplicada em dois escopos: `k3s-control-plane` (snapshots diários) e `k3s-persistent-volumes` (snapshots de PVs, normalmente semanais). O `restic-r2-sync.sh` aplica a política ao backup de control plane; a manutenção semanal (`k3s-restic-maintenance.sh`, executada após a verificação do recovery set) aplica a mesma política ao tag de PVs, faz um único `restic prune` e termina com `restic check`.
+
+Os scripts de backup executam `restic unlock` antes das operações para remover locks stale (>30 min) deixados por execuções interrompidas. Se um comando manual falhar com `repository is already locked`, verifique a idade do lock com `restic list locks` e use `restic unlock` (sem `--remove-all` a menos que tenha certeza de que não há backup em andamento).
 
 Targets operacionais:
 
@@ -138,6 +142,7 @@ make backup-run
 make backup-status
 make restic-r2-status
 make restic-r2-check
+make restic-r2-maintenance
 ```
 
 `make backup-run` executa a mesma unit usada pelo timer e, ao final, mostra a listagem dos backups locais, o journal recente do serviço e o snapshot remoto mais recente. Assim a operação manual já deixa evidência local e off-host na mesma execução.

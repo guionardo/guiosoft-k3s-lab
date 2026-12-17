@@ -52,6 +52,7 @@ unset RESTIC_REPOSITORY_FILE RESTIC_REPOSITORY
 export RESTIC_PASSWORD_FILE="$RESTIC_PASSWORD_PATH"
 export RESTIC_REPOSITORY_FILE="$RESTIC_REPOSITORY_PATH"
 
+restic unlock
 restic snapshots >/dev/null
 backup_cmd=(restic backup "$PV_ROOT" --tag "$TAG" --host "$HOST")
 if [[ -n "$REGISTRY_DIR" ]]; then backup_cmd+=(--exclude "$REGISTRY_DIR"); fi

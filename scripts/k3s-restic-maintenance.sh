@@ -5,9 +5,9 @@ CONFIG_DIR="${RESTIC_CONFIG_DIR:-/etc/k3s-backup}"
 REPO_FILE="$CONFIG_DIR/restic.repository"
 PASSWORD_FILE="$CONFIG_DIR/restic.password"
 ENV_FILE="$CONFIG_DIR/r2.env"
-KEEP_DAILY="${RESTIC_R2_KEEP_DAILY:-14}"
-KEEP_WEEKLY="${RESTIC_R2_KEEP_WEEKLY:-8}"
-KEEP_MONTHLY="${RESTIC_R2_KEEP_MONTHLY:-12}"
+KEEP_DAILY="${RESTIC_R2_KEEP_DAILY:-7}"
+KEEP_WEEKLY="${RESTIC_R2_KEEP_WEEKLY:-4}"
+KEEP_MONTHLY="${RESTIC_R2_KEEP_MONTHLY:-2}"
 HOST="$(hostname -s)"
 
 [[ ${EUID} -eq 0 ]] || { echo "error: run as root" >&2; exit 1; }
@@ -23,12 +23,19 @@ unset RESTIC_REPOSITORY
 export RESTIC_REPOSITORY_FILE="$REPO_FILE"
 export RESTIC_PASSWORD_FILE="$PASSWORD_FILE"
 
+echo "Restic maintenance: clearing stale locks..."
+restic unlock
+
 echo "Restic maintenance: repository preflight..."
 restic cat config >/dev/null
 restic snapshots --host "$HOST" --json >/dev/null
 
-echo "Restic maintenance: applying control-plane retention/prune..."
-restic forget --host "$HOST" --tag k3s-control-plane --keep-daily "$KEEP_DAILY" --keep-weekly "$KEEP_WEEKLY" --keep-monthly "$KEEP_MONTHLY" --prune
+echo "Restic maintenance: applying control-plane and persistent-volume retention..."
+restic forget --host "$HOST" --tag k3s-control-plane --keep-daily "$KEEP_DAILY" --keep-weekly "$KEEP_WEEKLY" --keep-monthly "$KEEP_MONTHLY"
+restic forget --host "$HOST" --tag k3s-persistent-volumes --keep-daily "$KEEP_DAILY" --keep-weekly "$KEEP_WEEKLY" --keep-monthly "$KEEP_MONTHLY"
+
+echo "Restic maintenance: pruning unreferenced data..."
+restic prune
 
 echo "Restic maintenance: checking repository integrity..."
 restic check

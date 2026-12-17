@@ -6,9 +6,9 @@ BACKUP_DIR="${K3S_BACKUP_DIR:-/srv/k3s/backups/k3s}"
 REPO_FILE="$CONFIG_DIR/restic.repository"
 PASSWORD_FILE="$CONFIG_DIR/restic.password"
 ENV_FILE="$CONFIG_DIR/r2.env"
-KEEP_DAILY="${RESTIC_R2_KEEP_DAILY:-14}"
-KEEP_WEEKLY="${RESTIC_R2_KEEP_WEEKLY:-8}"
-KEEP_MONTHLY="${RESTIC_R2_KEEP_MONTHLY:-12}"
+KEEP_DAILY="${RESTIC_R2_KEEP_DAILY:-7}"
+KEEP_WEEKLY="${RESTIC_R2_KEEP_WEEKLY:-4}"
+KEEP_MONTHLY="${RESTIC_R2_KEEP_MONTHLY:-2}"
 SKIP_RETENTION="${RESTIC_R2_SKIP_RETENTION:-0}"
 HOST="$(hostname -s)"
 TAG="k3s-control-plane"
@@ -43,6 +43,8 @@ CHECKSUM="${ARCHIVE}.sha256"
 (cd "$BACKUP_DIR_CANON"; sha256sum -c "$(basename "$CHECKSUM")")
 
 if ! restic cat config >/dev/null 2>&1; then echo "Initializing encrypted Restic repository in Cloudflare R2..."; restic init; fi
+echo "Clearing stale Restic locks..."
+restic unlock
 echo "Uploading verified K3s backup to Cloudflare R2..."
 restic backup "$ARCHIVE" "$CHECKSUM" --tag "$TAG" --host "$HOST"
 if [[ "$SKIP_RETENTION" == 1 ]]; then

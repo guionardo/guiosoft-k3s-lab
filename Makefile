@@ -1,6 +1,6 @@
 SHELL := /bin/bash
 
-.PHONY: help discovery ansible-deps preflight bootstrap tools k3s tailscale tailscale-status kubeconfig-external storage storage-test storage-test-status storage-test-recreate storage-test-placement storage-test-reprovision storage-test-delete backup-create backup-list backup-verify backup-install backup-status backup-run backup-prune backup-inventory restic-test restic-r2-secret restic-r2-install restic-r2-test restic-r2-sync restic-r2-status restic-r2-check dr-readiness dr-r2-rehearsal dr-r2-export dr-target-init dr-restore observability-install observability-status observability-validate observability-cpu-throttling-audit observability-tracing-install observability-tracing-status observability-logging-install observability-logging-status observability-logging-test observability-grafana observability-grafana-reload observability-grafana-datasources observability-grafana-dashboard-audit otel-go-demo-build otel-go-demo-deploy otel-go-demo-install otel-go-demo-status otel-go-demo-test otel-go-demo-metrics-test otel-go-demo-incident-test otel-go-demo-delete firecrawl-migration-audit firecrawl-k8s-validate firecrawl-k8s-status firewall-audit cluster-status lab-deploy lab-status lab-test lab-delete planetapeia-validate planetapeia-status secrets-test secret-edit secret-view secret-validate secret-apply tf-cloudflare-discovery tf-cloudflare-init tf-cloudflare-fmt tf-cloudflare-validate tf-cloudflare-import tf-cloudflare-plan tf-cloudflare-apply tf-cloudflare-token tf-cloudflare-bootstrap tf-r2-init tf-r2-fmt tf-r2-validate tf-r2-plan tf-r2-apply registry-status registry-validate registry-login ai-hub-build ai-hub-validate ai-hub-status ai-hub-test ai-router-status ai-router-test ai-memory-status ai-memory-test ai-validate ai-status
+.PHONY: help discovery ansible-deps preflight bootstrap tools k3s tailscale tailscale-status kubeconfig-external storage storage-test storage-test-status storage-test-recreate storage-test-placement storage-test-reprovision storage-test-delete backup-create backup-list backup-verify backup-install backup-status backup-run backup-prune backup-inventory restic-test restic-r2-secret restic-r2-install restic-r2-test restic-r2-sync restic-r2-status restic-r2-check restic-r2-maintenance dr-readiness dr-r2-rehearsal dr-r2-export dr-target-init dr-restore observability-install observability-status observability-validate observability-cpu-throttling-audit observability-tracing-install observability-tracing-status observability-logging-install observability-logging-status observability-logging-test observability-grafana observability-grafana-reload observability-grafana-datasources observability-grafana-dashboard-audit otel-go-demo-build otel-go-demo-deploy otel-go-demo-install otel-go-demo-status otel-go-demo-test otel-go-demo-metrics-test otel-go-demo-incident-test otel-go-demo-delete firecrawl-migration-audit firecrawl-k8s-validate firecrawl-k8s-status firewall-audit cluster-status lab-deploy lab-status lab-test lab-delete planetapeia-validate planetapeia-status secrets-test secret-edit secret-view secret-validate secret-apply tf-cloudflare-discovery tf-cloudflare-init tf-cloudflare-fmt tf-cloudflare-validate tf-cloudflare-import tf-cloudflare-plan tf-cloudflare-apply tf-cloudflare-token tf-cloudflare-bootstrap tf-r2-init tf-r2-fmt tf-r2-validate tf-r2-plan tf-r2-apply registry-status registry-validate registry-login ai-hub-build ai-hub-validate ai-hub-status ai-hub-test ai-router-status ai-router-test ai-memory-status ai-memory-test ai-validate ai-status
 
 help:
 	@echo "guiosoft-k3s-lab"
@@ -38,6 +38,7 @@ help:
 	@echo "  make restic-r2-sync        Envia o backup K3s mais recente e aplica retenção remota"
 	@echo "  make restic-r2-status      Lista o snapshot R2 mais recente"
 	@echo "  make restic-r2-check       Executa restic check no repositório R2"
+	@echo "  make restic-r2-maintenance Aplica retenção/prune e check no repositório R2"
 	@echo "  make dr-readiness          Audita pré-requisitos de disaster recovery sem alterar estado"
 	@echo "  make dr-r2-rehearsal       Restaura do R2 em staging isolado e valida o artefato K3s"
 	@echo "  make dr-r2-export DEST=... Exporta do R2 um par archive/checksum verificado"
@@ -233,9 +234,9 @@ restic-r2-test:
 	sudo bash scripts/restic-r2-test.sh
 
 restic-r2-sync:
-	sudo RESTIC_R2_KEEP_DAILY=$${RESTIC_R2_KEEP_DAILY:-14} \
-	  RESTIC_R2_KEEP_WEEKLY=$${RESTIC_R2_KEEP_WEEKLY:-8} \
-	  RESTIC_R2_KEEP_MONTHLY=$${RESTIC_R2_KEEP_MONTHLY:-12} \
+	sudo RESTIC_R2_KEEP_DAILY=$${RESTIC_R2_KEEP_DAILY:-7} \
+	  RESTIC_R2_KEEP_WEEKLY=$${RESTIC_R2_KEEP_WEEKLY:-4} \
+	  RESTIC_R2_KEEP_MONTHLY=$${RESTIC_R2_KEEP_MONTHLY:-2} \
 	  bash scripts/restic-r2-sync.sh
 
 restic-r2-status:
@@ -243,6 +244,12 @@ restic-r2-status:
 
 restic-r2-check:
 	@sudo bash -c 'set -euo pipefail; set -a; source /etc/k3s-backup/r2.env; set +a; export RESTIC_REPOSITORY_FILE=/etc/k3s-backup/restic.repository RESTIC_PASSWORD_FILE=/etc/k3s-backup/restic.password; restic check'
+
+restic-r2-maintenance:
+	sudo RESTIC_R2_KEEP_DAILY=$${RESTIC_R2_KEEP_DAILY:-7} \
+	  RESTIC_R2_KEEP_WEEKLY=$${RESTIC_R2_KEEP_WEEKLY:-4} \
+	  RESTIC_R2_KEEP_MONTHLY=$${RESTIC_R2_KEEP_MONTHLY:-2} \
+	  bash scripts/k3s-restic-maintenance.sh
 
 dr-readiness:
 	sudo bash scripts/dr-readiness.sh

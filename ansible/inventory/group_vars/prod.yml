@@ -29,9 +29,9 @@ k3s_consistent_backup_randomized_delay: 15m
 # /etc/k3s-backup and are installed from the SOPS-encrypted repository secret.
 restic_r2_enabled: true
 restic_r2_config_dir: /etc/k3s-backup
-restic_r2_keep_daily: 14
-restic_r2_keep_weekly: 8
-restic_r2_keep_monthly: 12
+restic_r2_keep_daily: 7
+restic_r2_keep_weekly: 4
+restic_r2_keep_monthly: 2
 
 preserve_docker: true
 preserve_cloudflared: true

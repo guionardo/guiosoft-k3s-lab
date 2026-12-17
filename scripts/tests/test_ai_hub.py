@@ -341,6 +341,32 @@ class Phase7DocsTests(unittest.TestCase):
         self.assertIn("\nai-status:\n", makefile)
 
 
+class BackupRetentionTests(unittest.TestCase):
+    def test_restic_retention_is_bounded_and_applies_to_pvs(self):
+        prod = builder.load_yaml(ROOT / "ansible/inventory/group_vars/prod.yml")
+        self.assertEqual(prod["restic_r2_keep_daily"], 7)
+        self.assertEqual(prod["restic_r2_keep_weekly"], 4)
+        self.assertEqual(prod["restic_r2_keep_monthly"], 2)
+        maintenance = (ROOT / "scripts/k3s-restic-maintenance.sh").read_text(encoding="utf-8")
+        self.assertIn('KEEP_DAILY="${RESTIC_R2_KEEP_DAILY:-7}"', maintenance)
+        self.assertIn("--tag k3s-persistent-volumes", maintenance)
+        self.assertIn("restic unlock", maintenance)
+        self.assertIn("restic prune", maintenance)
+        for name in (
+            "scripts/restic-r2-sync.sh",
+            "scripts/k3s-pv-backup-r2.sh",
+            "scripts/k3s-consistent-backup.sh",
+        ):
+            text = (ROOT / name).read_text(encoding="utf-8")
+            self.assertIn("restic unlock", text, name)
+        makefile = (ROOT / "Makefile").read_text(encoding="utf-8")
+        self.assertIn("\nrestic-r2-maintenance:\n", makefile)
+        backup_doc = (ROOT / "docs/backup.md").read_text(encoding="utf-8")
+        self.assertIn("restic_r2_keep_daily: 7", backup_doc)
+        self.assertIn("k3s-persistent-volumes", backup_doc)
+        self.assertIn("restic-r2-maintenance", backup_doc)
+
+
 class StatusTests(unittest.TestCase):
     def test_probe_status_maps_prometheus_payload(self):
         def payload(value):
