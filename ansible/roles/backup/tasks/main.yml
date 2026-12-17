@@ -20,6 +20,8 @@
       - restic_r2_keep_daily | int >= 1
       - restic_r2_keep_weekly | int >= 1
       - restic_r2_keep_monthly | int >= 1
+      - restic_r2_pv_keep_weekly | int >= 1
+      - restic_r2_pv_keep_monthly | int >= 1
     fail_msg: "Backup retention values are invalid."
 
 - name: Create K3s backup directory
@@ -167,6 +169,8 @@
       Environment=RESTIC_R2_KEEP_DAILY={{ restic_r2_keep_daily }}
       Environment=RESTIC_R2_KEEP_WEEKLY={{ restic_r2_keep_weekly }}
       Environment=RESTIC_R2_KEEP_MONTHLY={{ restic_r2_keep_monthly }}
+      Environment=RESTIC_R2_PV_KEEP_WEEKLY={{ restic_r2_pv_keep_weekly }}
+      Environment=RESTIC_R2_PV_KEEP_MONTHLY={{ restic_r2_pv_keep_monthly }}
       ExecStart=/usr/local/sbin/k3s-consistent-backup-run
       Nice=10
       IOSchedulingClass=best-effort

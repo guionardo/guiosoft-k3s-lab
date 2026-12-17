@@ -347,11 +347,17 @@ class BackupRetentionTests(unittest.TestCase):
         self.assertEqual(prod["restic_r2_keep_daily"], 7)
         self.assertEqual(prod["restic_r2_keep_weekly"], 4)
         self.assertEqual(prod["restic_r2_keep_monthly"], 2)
+        self.assertEqual(prod["restic_r2_pv_keep_weekly"], 4)
+        self.assertEqual(prod["restic_r2_pv_keep_monthly"], 2)
         maintenance = (ROOT / "scripts/k3s-restic-maintenance.sh").read_text(encoding="utf-8")
         self.assertIn('KEEP_DAILY="${RESTIC_R2_KEEP_DAILY:-7}"', maintenance)
+        self.assertIn("--group-by host,tags", maintenance)
         self.assertIn("--tag k3s-persistent-volumes", maintenance)
+        self.assertIn('--keep-weekly "$PV_KEEP_WEEKLY" --keep-monthly "$PV_KEEP_MONTHLY"', maintenance)
         self.assertIn("restic unlock", maintenance)
         self.assertIn("restic prune", maintenance)
+        sync = (ROOT / "scripts/restic-r2-sync.sh").read_text(encoding="utf-8")
+        self.assertIn("--group-by host,tags", sync)
         for name in (
             "scripts/restic-r2-sync.sh",
             "scripts/k3s-pv-backup-r2.sh",
