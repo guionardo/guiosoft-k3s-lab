@@ -132,12 +132,41 @@
     - tailscale_needs_up | bool
     - tailscale_backend_state_before != 'Running'
 
-- name: Bring Tailscale up as LAN subnet router
-  ansible.builtin.command:
-    argv: "{{ ['tailscale', 'up', '--advertise-routes=' ~ tailscale_advertise_routes] + (['--auth-key=' ~ tailscale_auth_key] if tailscale_backend_state_before != 'Running' else []) + (tailscale_extra_args | default([])) }}"
-  no_log: true
-  changed_when: true
-  when: tailscale_needs_up | bool
+- name: Manage Tailscale authentication file and bring Tailscale up
+  block:
+    - name: Create temporary Tailscale auth key file
+      ansible.builtin.copy:
+        content: "{{ tailscale_auth_key }}"
+        dest: /root/.tailscale-authkey
+        owner: root
+        group: root
+        mode: "0600"
+      no_log: true
+      when:
+        - tailscale_needs_up | bool
+        - tailscale_backend_state_before != 'Running'
+
+    - name: Bring Tailscale up as LAN subnet router
+      ansible.builtin.command:
+        argv: "{{ ['tailscale', 'up', '--advertise-routes=' ~ tailscale_advertise_routes] + (['--auth-key=file:/root/.tailscale-authkey'] if tailscale_backend_state_before != 'Running' else []) + (tailscale_extra_args | default([])) }}"
+      register: tailscale_up_result
+      failed_when: false
+      changed_when: ((tailscale_up_result | default({})).rc | default(1)) == 0
+      when: tailscale_needs_up | bool
+
+    - name: Fail with sanitized Tailscale up error
+      ansible.builtin.fail:
+        msg: >-
+          tailscale up failed (rc={{ (tailscale_up_result | default({})).rc | default('unknown') }}):
+          {{ (((tailscale_up_result | default({})).stderr | default('') ~ ' ' ~ (tailscale_up_result | default({})).stdout | default('')) | replace(tailscale_auth_key, '<redacted>')) if (tailscale_auth_key | default('') | length > 0) else ((tailscale_up_result | default({})).stderr | default('') ~ ' ' ~ (tailscale_up_result | default({})).stdout | default('')) }}
+      when:
+        - tailscale_needs_up | bool
+        - ((tailscale_up_result | default({})).rc | default(1)) != 0
+  always:
+    - name: Remove temporary Tailscale auth key file
+      ansible.builtin.file:
+        path: /root/.tailscale-authkey
+        state: absent
 
 - name: Read Tailscale status after configuration
   ansible.builtin.command:
