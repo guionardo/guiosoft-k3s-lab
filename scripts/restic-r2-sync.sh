@@ -51,7 +51,7 @@ if [[ "$SKIP_RETENTION" == 1 ]]; then
   echo "Restic retention deferred by RESTIC_R2_SKIP_RETENTION=1."
 else
   echo "Applying Restic snapshot retention..."
-  restic forget --host "$HOST" --tag "$TAG" --keep-daily "$KEEP_DAILY" --keep-weekly "$KEEP_WEEKLY" --keep-monthly "$KEEP_MONTHLY" --prune
+  restic forget --host "$HOST" --group-by host,tags --tag "$TAG" --keep-daily "$KEEP_DAILY" --keep-weekly "$KEEP_WEEKLY" --keep-monthly "$KEEP_MONTHLY" --prune
 fi
 restic snapshots --host "$HOST" --tag "$TAG" --latest 1
 echo "Cloudflare R2 off-host backup OK."

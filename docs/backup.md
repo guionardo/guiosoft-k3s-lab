@@ -127,11 +127,13 @@ A retenção remota padrão é:
 restic_r2_keep_daily: 7
 restic_r2_keep_weekly: 4
 restic_r2_keep_monthly: 2
+restic_r2_pv_keep_weekly: 4
+restic_r2_pv_keep_monthly: 2
 ```
 
 O prune remoto é feito pelo Restic, não por lifecycle arbitrário do bucket R2. Isso evita apagar objetos internos ainda referenciados por snapshots válidos.
 
-A retenção é aplicada em dois escopos: `k3s-control-plane` (snapshots diários) e `k3s-persistent-volumes` (snapshots de PVs, normalmente semanais). O `restic-r2-sync.sh` aplica a política ao backup de control plane; a manutenção semanal (`k3s-restic-maintenance.sh`, executada após a verificação do recovery set) aplica a mesma política ao tag de PVs, faz um único `restic prune` e termina com `restic check`.
+A retenção é aplicada em dois escopos: `k3s-control-plane` (diária/semanal/mensal) e `k3s-persistent-volumes` (semanal/mensal, sem retenção diária porque o snapshot de PVs é normalmente semanal). O `restic forget` usa `--group-by host,tags`: o archive diário do control plane tem um caminho único a cada execução, e o agrupamento padrão por host/path manteria cada snapshot como um grupo separado. O `restic-r2-sync.sh` aplica a política ao backup de control plane; a manutenção semanal (`k3s-restic-maintenance.sh`, executada após a verificação do recovery set) aplica a política aos dois tags, faz um único `restic prune` e termina com `restic check`.
 
 Os scripts de backup executam `restic unlock` antes das operações para remover locks stale (>30 min) deixados por execuções interrompidas. Se um comando manual falhar com `repository is already locked`, verifique a idade do lock com `restic list locks` e use `restic unlock` (sem `--remove-all` a menos que tenha certeza de que não há backup em andamento).
 
