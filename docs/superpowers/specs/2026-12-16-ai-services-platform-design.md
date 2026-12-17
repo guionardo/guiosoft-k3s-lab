@@ -107,8 +107,8 @@ flowchart LR
 ### Fase 0 — Decisões e registros
 
 - [x] decidir namespace, hostnames, portal, autenticação, acesso externo e memory service;
-- [ ] aprovar este roteiro e o ADR;
-- [ ] registrar Tailscale e a reversão associada no ADR e na documentação de rede.
+- [x] aprovar este roteiro e o ADR;
+- [x] registrar Tailscale e a reversão associada no ADR e na documentação de rede.
 
 Critério: ADR aceito; nenhum manifesto aplicado.
 

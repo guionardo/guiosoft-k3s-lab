@@ -10,6 +10,11 @@ firewall_table_name: guiosoft_host
 firewall_lan_interface: enp2s0
 firewall_lan_cidr: 192.168.88.0/24
 
+# Tailnet clients reach this host through the advertised LAN subnet route.
+# Keep the same administrative/service port allowlist as the LAN.
+firewall_tailscale_interface: tailscale0
+firewall_tailscale_cidr: 100.64.0.0/10
+
 # Services intentionally reachable from the administrative LAN.
 firewall_lan_tcp_ports:
   - 22

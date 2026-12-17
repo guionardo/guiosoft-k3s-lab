@@ -33,12 +33,25 @@ make cluster-status
 Valida antes da primeira instalação:
 
 - resolução DNS;
-- ausência da interface `tailscale0`;
+- presença de `/dev/net/tun` e estado do Tailscale (instalado/ativo/backend e interface `tailscale0` quando instalado);
 - portas 80/443 livres para Traefik/ServiceLB;
 - Docker ativo, porque Firecrawl deve ser preservado;
 - `cloudflared` ativo durante a implantação inicial.
 
 Depois que K3s já estiver instalado, a checagem de 80/443 deixa de bloquear reexecuções do bootstrap.
+
+### `make tailscale`
+
+Instala o Tailscale pelo repositório oficial do Debian e configura o host como subnet router para a rota `192.168.88.0/24`. A auth key expirável é passada em runtime:
+
+```bash
+export TAILSCALE_AUTH_KEY='tskey-auth-...'
+make tailscale
+make preflight
+make tailscale-status
+```
+
+Depois do role, aprovar a rota no admin console do Tailscale e configurar o Split DNS `guiosoft.info -> 192.168.88.1`; o procedimento completo e o rollback estão em `docs/networking.md`. Auth keys e credenciais de dispositivo ficam fora do Git.
 
 ### `make bootstrap`
 

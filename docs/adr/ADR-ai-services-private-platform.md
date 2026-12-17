@@ -1,7 +1,7 @@
 # ADR — Serviços de IA privados no homelab
 
 - Data: 2026-12-16
-- Estado: proposto (aguardando aprovação do roteiro)
+- Estado: aceito (2026-12-16)
 - Escopo: namespace `ai`, portal de agentes, OmniRoute, mcp-memory-service e acesso remoto
 - Roteiro: [`docs/superpowers/specs/2026-12-16-ai-services-platform-design.md`](../superpowers/specs/2026-12-16-ai-services-platform-design.md)
 

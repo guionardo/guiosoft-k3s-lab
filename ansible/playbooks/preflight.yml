@@ -9,17 +9,67 @@
       ansible.builtin.command: getent hosts deb.debian.org
       changed_when: false
 
-    - name: Check that Tailscale interface is absent
+    - name: Check TUN device for Tailscale
+      ansible.builtin.stat:
+        path: /dev/net/tun
+      register: tailscale_tun_device
+
+    - name: Assert TUN device exists
+      ansible.builtin.assert:
+        that:
+          - tailscale_tun_device.stat.exists
+        fail_msg: "/dev/net/tun is required for the Tailscale subnet router."
+
+    - name: Check whether Tailscale is installed
+      ansible.builtin.stat:
+        path: /usr/bin/tailscale
+      register: tailscale_binary
+
+    - name: Check Tailscale service state
+      ansible.builtin.command: systemctl is-active tailscaled
+      register: tailscale_service_state
+      changed_when: false
+      failed_when: false
+
+    - name: Check Tailscale interface presence
       ansible.builtin.command: ip link show tailscale0
       register: tailscale_interface
       changed_when: false
       failed_when: false
 
-    - name: Assert Tailscale is no longer active
+    - name: Read Tailscale backend state when installed
+      ansible.builtin.command: tailscale status --json
+      register: tailscale_status_raw
+      changed_when: false
+      failed_when: false
+      when: tailscale_binary.stat.exists
+
+    - name: Mark Tailscale backend state when not installed
+      ansible.builtin.set_fact:
+        tailscale_backend_state: not-installed
+      when: not tailscale_binary.stat.exists
+
+    - name: Parse Tailscale backend state when installed
+      ansible.builtin.set_fact:
+        tailscale_backend_state: >-
+          {{ ((tailscale_status_raw.stdout | from_json).BackendState | default('unknown'))
+             if (tailscale_status_raw.rc == 0
+                 and (tailscale_status_raw.stdout | default('') | trim) != '')
+             else 'unavailable' }}
+      when: tailscale_binary.stat.exists
+
+    - name: Assert installed Tailscale is active and logged in
       ansible.builtin.assert:
         that:
-          - tailscale_interface.rc != 0
-        fail_msg: "tailscale0 still exists. Remove/disable Tailscale before continuing."
+          - tailscale_service_state.stdout == 'active'
+          - tailscale_interface.rc == 0
+          - tailscale_backend_state == 'Running'
+        fail_msg: >-
+          Tailscale is installed but not active/logged in (service={{
+          tailscale_service_state.stdout }}, backend={{ tailscale_backend_state }},
+          interface_rc={{ tailscale_interface.rc }}). Run make tailscale and
+          approve the subnet route before continuing.
+      when: tailscale_binary.stat.exists
 
     - name: Check whether K3s is already installed
       ansible.builtin.stat:
@@ -72,7 +122,11 @@
       ansible.builtin.debug:
         msg:
           - "DNS resolution: OK"
-          - "Tailscale interface: absent"
+          - "TUN device: {{ tailscale_tun_device.stat.exists }}"
+          - "Tailscale installed: {{ tailscale_binary.stat.exists }}"
+          - "Tailscale service: {{ tailscale_service_state.stdout | default('unknown') }}"
+          - "Tailscale interface: {{ 'present' if tailscale_interface.rc == 0 else 'absent' }}"
+          - "Tailscale backend: {{ tailscale_backend_state }}"
           - "K3s already installed: {{ k3s_binary.stat.exists }}"
           - "Docker: {{ docker_state.stdout }}"
           - "cloudflared: {{ cloudflared_state.stdout }}"

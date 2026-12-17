@@ -1,0 +1,7 @@
+---
+# Tailscale subnet router for LAN-only services. Auth keys are sensitive and
+# supplied at runtime (TAILSCALE_AUTH_KEY env or -e tailscale_auth_key=...),
+# never stored in Git.
+tailscale_auth_key: "{{ lookup('env', 'TAILSCALE_AUTH_KEY') | default('', true) }}"
+tailscale_advertise_routes: "192.168.88.0/24"
+tailscale_extra_args: []

@@ -1,0 +1,176 @@
+---
+- name: Assert Tailscale preconditions
+  ansible.builtin.assert:
+    that:
+      - ansible_facts.os_family == 'Debian'
+      - ansible_facts.distribution_release is defined
+      - ansible_facts.distribution_release | length > 0
+      - tailscale_advertise_routes | length > 0
+    fail_msg: "Tailscale role requires Debian with a release codename and non-empty advertised routes."
+
+- name: Check TUN device for Tailscale
+  ansible.builtin.stat:
+    path: /dev/net/tun
+  register: tailscale_tun_device
+
+- name: Assert TUN device exists
+  ansible.builtin.assert:
+    that:
+      - tailscale_tun_device.stat.exists
+    fail_msg: "/dev/net/tun is required for the Tailscale subnet router."
+
+- name: Read IPv4 forwarding setting
+  ansible.builtin.command: cat /proc/sys/net/ipv4/ip_forward
+  register: tailscale_ip_forward
+  changed_when: false
+
+- name: Assert IPv4 forwarding is enabled for subnet routing
+  ansible.builtin.assert:
+    that:
+      - tailscale_ip_forward.stdout | trim == '1'
+    fail_msg: "net.ipv4.ip_forward must be 1 for Tailscale subnet routing."
+
+- name: Ensure Tailscale keyring directory exists
+  ansible.builtin.file:
+    path: /usr/share/keyrings
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install Tailscale repository signing key
+  ansible.builtin.get_url:
+    url: "https://pkgs.tailscale.com/stable/debian/{{ ansible_facts.distribution_release }}.noarmor.gpg"
+    dest: /usr/share/keyrings/tailscale-archive-keyring.gpg
+    owner: root
+    group: root
+    mode: "0644"
+  register: tailscale_repo_key
+
+- name: Configure Tailscale apt repository
+  ansible.builtin.copy:
+    dest: /etc/apt/sources.list.d/tailscale.list
+    content: |
+      deb [signed-by=/usr/share/keyrings/tailscale-archive-keyring.gpg] https://pkgs.tailscale.com/stable/debian {{ ansible_facts.distribution_release }} main
+    owner: root
+    group: root
+    mode: "0644"
+  register: tailscale_apt_source
+
+- name: Refresh apt cache after Tailscale repository setup
+  ansible.builtin.apt:
+    update_cache: true
+  when: tailscale_repo_key is changed or tailscale_apt_source is changed
+
+- name: Install Tailscale
+  ansible.builtin.apt:
+    name: tailscale
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Ensure tailscaled service is enabled and running
+  ansible.builtin.systemd_service:
+    name: tailscaled
+    enabled: true
+    state: started
+
+- name: Read Tailscale backend state before configuration
+  ansible.builtin.command:
+    argv: [tailscale, status, --json]
+  register: tailscale_status_before
+  changed_when: false
+  failed_when: false
+
+- name: Parse Tailscale backend state before configuration
+  ansible.builtin.set_fact:
+    tailscale_status_before_data: "{{ tailscale_status_before.stdout | from_json }}"
+  when:
+    - tailscale_status_before.rc == 0
+    - (tailscale_status_before.stdout | default('') | trim) != ''
+
+- name: Read Tailscale preferences before configuration
+  ansible.builtin.command:
+    argv: [tailscale, debug, prefs]
+  register: tailscale_prefs_before
+  changed_when: false
+  failed_when: false
+
+- name: Parse Tailscale preferences before configuration
+  ansible.builtin.set_fact:
+    tailscale_prefs_before_data: "{{ tailscale_prefs_before.stdout | from_json }}"
+  when:
+    - tailscale_prefs_before.rc == 0
+    - (tailscale_prefs_before.stdout | default('') | trim) != ''
+
+- name: Resolve desired Tailscale routes
+  ansible.builtin.set_fact:
+    tailscale_desired_routes: "{{ tailscale_advertise_routes.split(',') | map('trim') | list }}"
+
+- name: Determine missing Tailscale routes
+  ansible.builtin.set_fact:
+    tailscale_current_routes: "{{ (tailscale_prefs_before_data | default({})).AdvertiseRoutes | default([], true) }}"
+    tailscale_backend_state_before: "{{ (tailscale_status_before_data | default({})).BackendState | default('Unknown') }}"
+
+- name: Decide whether Tailscale up must run
+  ansible.builtin.set_fact:
+    tailscale_missing_routes: "{{ tailscale_desired_routes | difference(tailscale_current_routes) }}"
+
+- name: Record Tailscale up requirement
+  ansible.builtin.set_fact:
+    tailscale_needs_up: "{{ tailscale_backend_state_before != 'Running' or (tailscale_missing_routes | length) > 0 }}"
+
+- name: Require an auth key when Tailscale login is needed
+  ansible.builtin.assert:
+    that:
+      - tailscale_auth_key | default('') | length > 0
+    fail_msg: >-
+      Tailscale is not logged in. Export TAILSCALE_AUTH_KEY with an expiring
+      auth key kept outside Git and re-run, or complete interactive
+      `sudo tailscale up --advertise-routes={{ tailscale_advertise_routes }}`.
+  when:
+    - tailscale_needs_up | bool
+    - tailscale_backend_state_before != 'Running'
+
+- name: Bring Tailscale up as LAN subnet router
+  ansible.builtin.command:
+    argv: "{{ ['tailscale', 'up', '--advertise-routes=' ~ tailscale_advertise_routes] + (['--auth-key=' ~ tailscale_auth_key] if tailscale_backend_state_before != 'Running' else []) + (tailscale_extra_args | default([])) }}"
+  no_log: true
+  changed_when: true
+  when: tailscale_needs_up | bool
+
+- name: Read Tailscale status after configuration
+  ansible.builtin.command:
+    argv: [tailscale, status, --json]
+  register: tailscale_status_after
+  changed_when: false
+  until: (tailscale_status_after.stdout | from_json).BackendState | default('') == 'Running'
+  retries: 15
+  delay: 2
+
+- name: Read Tailscale preferences after configuration
+  ansible.builtin.command:
+    argv: [tailscale, debug, prefs]
+  register: tailscale_prefs_after
+  changed_when: false
+
+- name: Verify Tailscale is running and advertising the LAN route
+  ansible.builtin.assert:
+    that:
+      - (tailscale_status_after.stdout | from_json).BackendState == 'Running'
+      - tailscale_desired_routes | difference((tailscale_prefs_after.stdout | from_json).AdvertiseRoutes | default([], true)) | length == 0
+    fail_msg: "Tailscale did not reach Running state with advertised routes {{ tailscale_advertise_routes }}."
+
+- name: Show Tailscale status
+  ansible.builtin.command:
+    argv: [tailscale, status]
+  register: tailscale_status_text
+  changed_when: false
+
+- name: Print Tailscale status and manual tailnet steps
+  ansible.builtin.debug:
+    msg:
+      - "{{ tailscale_status_text.stdout_lines }}"
+      - "Approve the subnet route {{ tailscale_advertise_routes }} in the Tailscale admin console (Machines -> guiosoft-info -> Edit route settings)."
+      - "Configure Split DNS in the Tailscale admin console: custom nameserver 192.168.88.1 restricted to domain guiosoft.info."
+      - "Create expiring auth keys for external agents outside Git; never commit keys or device credentials."
