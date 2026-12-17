@@ -112,6 +112,8 @@ class GeneratorTests(unittest.TestCase):
         self.assertIn("https://memory.guiosoft.info/mcp", memory_prompt)
         self.assertIn("MEMORY_API_KEY", memory_prompt)
         self.assertIn("{env:MEMORY_API_KEY}", memory_prompt)
+        self.assertIn("guiosoft-info.local", memory_prompt)
+        self.assertIn("sops --decrypt", memory_prompt)
         self.assertFalse(
             any("<MEMORY_API_KEY>" in ex["code"] for ex in by_id["memory"]["examples"]),
             "memory examples should use env interpolation instead of a literal placeholder",
