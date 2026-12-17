@@ -1,6 +1,6 @@
 SHELL := /bin/bash
 
-.PHONY: help discovery ansible-deps preflight bootstrap tools k3s tailscale tailscale-status kubeconfig-external storage storage-test storage-test-status storage-test-recreate storage-test-placement storage-test-reprovision storage-test-delete backup-create backup-list backup-verify backup-install backup-status backup-run backup-prune backup-inventory restic-test restic-r2-secret restic-r2-install restic-r2-test restic-r2-sync restic-r2-status restic-r2-check dr-readiness dr-r2-rehearsal dr-r2-export dr-target-init dr-restore observability-install observability-status observability-validate observability-cpu-throttling-audit observability-tracing-install observability-tracing-status observability-logging-install observability-logging-status observability-logging-test observability-grafana observability-grafana-reload observability-grafana-datasources observability-grafana-dashboard-audit otel-go-demo-build otel-go-demo-deploy otel-go-demo-install otel-go-demo-status otel-go-demo-test otel-go-demo-metrics-test otel-go-demo-incident-test otel-go-demo-delete firecrawl-migration-audit firecrawl-k8s-validate firecrawl-k8s-status firewall-audit cluster-status lab-deploy lab-status lab-test lab-delete planetapeia-validate planetapeia-status secrets-test secret-edit secret-view secret-validate secret-apply tf-cloudflare-discovery tf-cloudflare-init tf-cloudflare-fmt tf-cloudflare-validate tf-cloudflare-import tf-cloudflare-plan tf-cloudflare-apply tf-cloudflare-token tf-cloudflare-bootstrap tf-r2-init tf-r2-fmt tf-r2-validate tf-r2-plan tf-r2-apply registry-status registry-validate registry-login ai-hub-build ai-hub-validate ai-hub-status ai-hub-test ai-router-status ai-router-test ai-memory-status ai-memory-test
+.PHONY: help discovery ansible-deps preflight bootstrap tools k3s tailscale tailscale-status kubeconfig-external storage storage-test storage-test-status storage-test-recreate storage-test-placement storage-test-reprovision storage-test-delete backup-create backup-list backup-verify backup-install backup-status backup-run backup-prune backup-inventory restic-test restic-r2-secret restic-r2-install restic-r2-test restic-r2-sync restic-r2-status restic-r2-check dr-readiness dr-r2-rehearsal dr-r2-export dr-target-init dr-restore observability-install observability-status observability-validate observability-cpu-throttling-audit observability-tracing-install observability-tracing-status observability-logging-install observability-logging-status observability-logging-test observability-grafana observability-grafana-reload observability-grafana-datasources observability-grafana-dashboard-audit otel-go-demo-build otel-go-demo-deploy otel-go-demo-install otel-go-demo-status otel-go-demo-test otel-go-demo-metrics-test otel-go-demo-incident-test otel-go-demo-delete firecrawl-migration-audit firecrawl-k8s-validate firecrawl-k8s-status firewall-audit cluster-status lab-deploy lab-status lab-test lab-delete planetapeia-validate planetapeia-status secrets-test secret-edit secret-view secret-validate secret-apply tf-cloudflare-discovery tf-cloudflare-init tf-cloudflare-fmt tf-cloudflare-validate tf-cloudflare-import tf-cloudflare-plan tf-cloudflare-apply tf-cloudflare-token tf-cloudflare-bootstrap tf-r2-init tf-r2-fmt tf-r2-validate tf-r2-plan tf-r2-apply registry-status registry-validate registry-login ai-hub-build ai-hub-validate ai-hub-status ai-hub-test ai-router-status ai-router-test ai-memory-status ai-memory-test ai-validate ai-status
 
 help:
 	@echo "guiosoft-k3s-lab"
@@ -76,6 +76,8 @@ help:
 	@echo "  make ai-router-test        Testa OmniRoute na LAN (401, login, models, chat) e bloqueio público"
 	@echo "  make ai-memory-status      Mostra Deployment, Pod, PVC, Ingress e Probe do memory"
 	@echo "  make ai-memory-test        Testa MCP/REST do memory na LAN, auth, round-trip e bloqueio público"
+	@echo "  make ai-validate           Valida offline a plataforma AI (alias de ai-hub-validate)"
+	@echo "  make ai-status             Mostra recursos, Flux e Firecrawl da plataforma AI"
 	@echo "  make firewall-audit        Audita firewall/listeners após K3s sem alterar regras"
 	@echo "  make cluster-status        Mostra nodes, pods e services do cluster"
 	@echo "  make lab-deploy            Cria namespace e workload de teste"
@@ -394,6 +396,13 @@ ai-memory-status:
 
 ai-memory-test:
 	bash scripts/ai-memory-test.sh test
+
+ai-validate: ai-hub-validate
+
+ai-status:
+	kubectl -n ai get deploy,statefulset,pod,svc,pvc,ingress,probe,configmap -o wide
+	kubectl -n flux-system get kustomizations ai-namespace ai-secrets ai-apps
+	kubectl -n firecrawl get deploy,pod -o wide
 
 firewall-audit:
 	cd ansible && ansible-playbook -K -i inventory/production.yml playbooks/firewall-audit.yml

@@ -1,6 +1,6 @@
 # Estado atual e decisões de escopo
 
-Atualizado em 2026-11-06 após a publicação do registry OCI LAN-only (Zot) no namespace `registry`, com validação ponta a ponta, retenção de tags, exclusão do snapshot de PVs e alerta de espaço em `/mnt/store1`. A atualização anterior (2026-09-14) cobriu a validação do firewall em reboot real, a migração do Cloudflare Tunnel connector do systemd do host para o K3s e a conclusão da adoção GitOps com Flux para cloudflared, Firecrawl e observabilidade.
+Atualizado em 2026-12-17 após a publicação dos serviços de IA no namespace `ai` (portal, OmniRoute, memória compartilhada, Firecrawl no catálogo/status, observabilidade/DR e subnet router Tailscale). A validação externa do acesso pelo tailnet (rota/Split DNS) e a execução completa do backup Restic→R2/rehearsal DR dos PVCs de `ai` permanecem pendentes. A atualização anterior (2026-11-06) cobriu a publicação do registry OCI LAN-only (Zot).
 
 ## Host
 
@@ -10,10 +10,10 @@ Atualizado em 2026-11-06 após a publicação do registry OCI LAN-only (Zot) no 
 - K3s `v1.36.4+k3s1` single-node operacional
 - Docker preservado temporariamente para rollback de workloads antigos, sem Firecrawl ativo
 - `cloudflared.service` parado e desabilitado após cutover para Kubernetes; instalação/configuração local preservadas temporariamente como rollback
-- Tailscale removido
+- Tailscale instalado como subnet router (`tailscale0`, `192.168.88.0/24`), backend `Running`; instalação/firewall aplicados, validação externa de rota/Split DNS pendente
 - NFS/RPC, PCP e Cockpit desabilitados
 - Avahi mantido deliberadamente por enquanto
-- política nftables dedicada `inet guiosoft_host` ativa e validada após reboot real
+- política nftables dedicada `inet guiosoft_host` ativa; regra `tailscale0` confirmada em trial, revalidação após reboot pendente
 
 ## Cluster K3s
 
@@ -152,6 +152,21 @@ firecrawl.guiosoft.info -> http_status:404
 
 Assim, o hostname continua utilizável na LAN, mas é bloqueado na rota pública. A antiga aplicação Cloudflare Access e os Service Tokens Hermes/OpenCode foram removidos declarativamente.
 
+### Serviços de IA (namespace `ai`)
+
+O namespace `ai` roda o portal `hub.guiosoft.info`, o OmniRoute em `router.guiosoft.info` (API OpenAI-compatible `/v1`, dashboard, MCP Streamable HTTP `/api/mcp/stream` e Redis interno), o `mcp-memory-service` em `memory.guiosoft.info` (MCP `/mcp`, REST `/api`, dashboard e SQLite-vec) e integra o Firecrawl no catálogo/status via Probe. Todos são LAN-only (split-DNS no MikroTik + regra `http_status:404` no Tunnel + TLS mkcert), com acesso remoto previsto via Tailscale.
+
+Estado principal:
+
+- Deployments `ai-hub` (nginx + sidecar de status), `memory`, `omniroute` e `redis` saudáveis; PVCs `memory-data` (5Gi), `omniroute-data` (10Gi) e `redis-data` (1Gi) `Bound`;
+- catálogo/prompts em `kubernetes/apps/ai/hub/catalog.yaml` com geração versionada (`index.html`, `catalog.json`); portal inclui prompts de setup para OmniRoute, Firecrawl e memória;
+- Probes `ai-hub`, `ai-router`, `ai-memory` e `ai-firecrawl`; PrometheusRule `ai-services` com 5 alertas; dashboard Grafana versionado **AI Services - Homelab**; logs do namespace `ai` no Loki;
+- Secrets SOPS `kubernetes/secrets/ai/memory-secrets.sops.yaml` e `omniroute-secrets.sops.yaml`; certificados mkcert `hub-tls`, `router-tls` e `memory-tls` criados manualmente no namespace `ai` (fora do Git);
+- `memory-data` e `omniroute-data` incluídos no snapshot Restic de PVs e no recovery set de DR; round-trip Restic local validado; restore real R2/rehearsal isolado ainda pendente;
+- Tailscale subnet router instalado e ativo; regra `tailscale0` aplicada e confirmada no firewall, com o timer de rollback encerrado. Falta validar rota/Split DNS e acesso externo real; o OmniRoute mantém a configuração de MCP no SQLite do PVC (reabilitar `mcpEnabled=true`/`streamable-http` após restore antigo).
+
+Runbook operacional, APIs, credenciais, adição de serviço ao catálogo e checklist de reconstrução: `docs/ai-services.md`.
+
 ### Registry OCI (LAN-only)
 
 O registry OCI roda no namespace `registry`: Deployment `zot` (Zot v2.1.22 pinado por digest), Service `zot` na porta 5000 e Ingress `registry.guiosoft.info` via Traefik com o certificado autoassinado padrão, pinado ao entrypoint `websecure`. É reconciliado pelo Flux na cadeia `registry-namespace -> registry-secrets -> registry`.
@@ -221,6 +236,7 @@ A política atual:
 - descarta estado inválido;
 - preserva ICMP/ICMPv6 e DHCP;
 - permite `22`, `80`, `443` e `6443/TCP` pela LAN `192.168.88.0/24`;
+- permite `tailscale0` de `100.64.0.0/10` nas mesmas portas administrativas (22, 80, 443, 6443);
 - mantém mDNS 5353 para Avahi;
 - confia nas interfaces `cni0` e `flannel.1` para tráfego local do cluster;
 - mantém 8472/UDP fechado para a LAN enquanto o cluster for single-node;
@@ -230,7 +246,7 @@ A persistência usa `guiosoft-host-firewall.service`, separado do `nftables.serv
 
 ## Backup e DR
 
-O K3s possui backup local verificável do SQLite + server token, timer systemd e retenção. A cadeia off-host usa Restic para Cloudflare R2, com `restic check` e rehearsal isolado de restore já validados.
+O K3s possui backup local verificável do SQLite + server token, timer systemd e retenção. A cadeia off-host usa Restic para Cloudflare R2, com `restic check` e rehearsal isolado de restore já validados. Os PVCs `ai/memory-data` e `ai/omniroute-data` estão no snapshot de PVs e no recovery set de DR; `ai/redis-data` é cache descartável (fora do recovery set isolado). A execução real Restic→R2/rehearsal com os novos PVCs ainda precisa ser exercitada em janela com root/host DR.
 
 O restore destrutivo possui guards explícitos e só é permitido em host marcado como alvo DR. Um teste completo em segundo host/VM continua adiado até existir recurso disponível.
 
@@ -244,9 +260,11 @@ O token do Cloudflare Tunnel segue o mesmo padrão e está integrado ao Flux. O 
 
 ## Próximos passos
 
-1. tornar reproduzível o bootstrap do Secret runtime `sops-age` após a instalação do Flux;
-2. criar uma cópia off-host independente da identidade privada age;
-3. remover o runtime antigo do Firecrawl somente após encerrar sua janela de rollback;
-4. pinçar `cloudflared` também por digest após registrar o `imageID` validado em runtime;
-5. avançar pendências de storage/DR conforme necessidade operacional;
-6. revisar consumo da observabilidade após período maior de retenção/carga.
+1. validar o acesso externo via Tailscale (rota `192.168.88.0/24`, Split DNS `guiosoft.info -> 192.168.88.1`, `dig`/`curl` dos hostnames e `404` público sem Tailscale) e revalidar o firewall após reboot com a regra `tailscale0`;
+2. executar o backup Restic→R2 real e o rehearsal DR isolado incluindo `ai/memory-data` e `ai/omniroute-data` (janela com root/host DR);
+3. tornar reproduzível o bootstrap do Secret runtime `sops-age` após a instalação do Flux;
+4. criar uma cópia off-host independente da identidade privada age;
+5. remover o runtime antigo do Firecrawl somente após encerrar sua janela de rollback;
+6. pinçar `cloudflared` também por digest após registrar o `imageID` validado em runtime;
+7. revisar consumo da observabilidade após período maior de retenção/carga;
+8. revisar o script legado `scripts/firecrawl-k8s.sh` que ainda espera rota pública `200` (o fluxo atual é LAN-only).

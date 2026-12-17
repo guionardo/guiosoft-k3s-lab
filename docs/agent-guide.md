@@ -9,6 +9,8 @@ Instruções operacionais para agentes de IA que trabalham com o cluster K3s `gu
 - **Ingress**: Traefik (namespace `kube-system`), entrypoint `websecure` (443, certificado mkcert para LAN)
 - **DNS público**: wildcard `*.guiosoft.info` → Cloudflare Tunnel → `http://192.168.88.9:80` (Traefik)
 - **DNS LAN**: split-DNS no MikroTik aponta hostnames específicos para `192.168.88.9`
+- **Acesso remoto**: Tailscale subnet router no host para `192.168.88.0/24` (Split DNS `guiosoft.info -> 192.168.88.1`), sem exposição pública
+- **Serviços de IA**: namespace `ai` com `hub`, `router` (OmniRoute), `memory` e Firecrawl no catálogo/status — ver `docs/ai-services.md`
 - **Registry OCI**: `https://registry.guiosoft.info` (Zot v2.1.22, LAN-only, cache descartável)
 - **Secrets**: SOPS + age (chave privada no nó, nunca na estação)
 
@@ -222,6 +224,24 @@ curl -sk -u pusher:<senha> https://registry.guiosoft.info/v2/_catalog
 - **Default deny**: hostnames sem Ingress explícito recebem 404 do Traefik.
 - **Secrets**: nunca commitar em claro. Usar SOPS + age. A chave privada age vive apenas no nó.
 - **Registry**: cache descartável — imagens reconstruíveis do git. Nunca dependência de DR.
+
+## Serviços de IA (namespace `ai`)
+
+Runbook completo, APIs, MCP, rotação de chaves, adição de serviços ao catálogo e checklist de reconstrução/DR estão em `docs/ai-services.md`.
+
+- **Portal**: `https://hub.guiosoft.info/` — catálogo em `/catalog.json`, status em `/status.json` e prompts de setup por serviço. Fonte: `kubernetes/apps/ai/hub/catalog.yaml`; após editar rode `make ai-hub-build`.
+- **OmniRoute**: `https://router.guiosoft.info/` (dashboard), `/v1` (API OpenAI-compatible) e `/api/mcp/stream` (MCP Streamable HTTP, requer MCP habilitado no SQLite e Bearer). API key por consumidor no dashboard/API; `OMNIROUTE_API_KEY` é a chave master/bootstrap no SOPS.
+- **Memória compartilhada**: `https://memory.guiosoft.info/mcp` (MCP Streamable HTTP), `/api` (REST) e `/` (dashboard); requer `Authorization: Bearer $MEMORY_API_KEY`, cujo valor é o `MCP_API_KEY` do Secret `memory-secrets`. Nunca imprima a chave; use o prompt do portal ou `docs/ai-services.md`.
+- **Firecrawl**: `http://firecrawl.guiosoft.info` (namespace `firecrawl`, LAN-only, sem API key no perfil atual); MCP via `firecrawl-mcp@3.43.1` com `FIRECRAWL_API_URL`; evite `npx` em runtime.
+- **Validação**:
+  ```bash
+  make ai-validate                         # offline: testes, kustomize/dry-run, catálogo×Ingress/Terraform/Probes
+  make ai-status                           # recursos, Flux e Firecrawl
+  make ai-hub-test                         # LAN + status.json + Firecrawl + 404 público
+  make ai-router-test                      # requer OMNIROUTE_API_KEY
+  make ai-memory-test                      # requer MEMORY_API_KEY
+  ```
+- **Regras**: não coloque segredos no catálogo/portal; um consumidor por credencial no OmniRoute; preservar `STORAGE_ENCRYPTION_KEY` do OmniRoute no SOPS e no backup/DR; o ajuste MCP do OmniRoute vive no PVC SQLite (fora do Git) e precisa ser reabilitado após restore antigo. PVCs `ai/memory-data` e `ai/omniroute-data` estão no snapshot Restic e no recovery set de DR; suba `memory` e `omniroute` um por vez.
 
 ## Keycloak (OIDC broker)
 

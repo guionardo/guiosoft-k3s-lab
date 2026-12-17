@@ -257,3 +257,21 @@ Ao final do projeto, consolidar a experiência em material independente do READM
 - [ ] produzir artigo longo para blog;
 - [ ] produzir versão condensada para LinkedIn;
 - [ ] revisar todo o material para remover dados sensíveis antes da publicação.
+
+## Fase 13 — Serviços de IA privados (namespace `ai`)
+
+Roteiro e decisões em `docs/superpowers/specs/2026-12-16-ai-services-platform-design.md`, `docs/adr/ADR-ai-services-private-platform.md` e runbook em `docs/ai-services.md`.
+
+- [x] decisões, ADR e roteiro registrados; namespace `ai` e hostnames LAN-only definidos;
+- [x] fundação do namespace `ai` com wiring Flux `ai-namespace -> ai-secrets -> ai-apps`;
+- [x] portal estático `hub.guiosoft.info` gerado de `catalog.yaml` (`index.html`, `catalog.json`), sidecar de status via Probes e bloqueio público `404`;
+- [x] prompts de setup no hub para OmniRoute (provider OpenAI-compatible e MCP Streamable HTTP), Firecrawl MCP e memória compartilhada;
+- [x] OmniRoute em `router.guiosoft.info` com Redis interno, PVCs, Secret SOPS, `REQUIRE_API_KEY=true`, API `/v1`, MCP `/api/mcp/stream` e smoke/restart validados;
+- [x] `mcp-memory-service` em `memory.guiosoft.info` com MCP `/mcp`, REST `/api`, dashboard, SQLite-vec em PVC, API key, embeddings locais e migração Memento 45/45;
+- [x] Firecrawl incluído no catálogo/status do hub com Probe, exemplos e bloqueio público;
+- [x] observabilidade da plataforma: Probes `ai-*`, PrometheusRule `ai-services` (5 alertas), dashboard Grafana `AI Services - Homelab` e logs no Loki;
+- [x] backup/DR: `ai/memory-data` e `ai/omniroute-data` no snapshot Restic de PVs e no recovery set de 6 PVCs; `ai/redis-data` só no snapshot; round-trip Restic local validado;
+- [x] Tailscale como subnet router: role Ansible, `tailscale up --advertise-routes=192.168.88.0/24`, preflight atualizado, regra nftables `tailscale0`, docs de rede e firewall; instalação/autenticação e firewall confirmados no host;
+- [ ] validar acesso externo real pelo tailnet (rota `192.168.88.0/24`, Split DNS `guiosoft.info -> 192.168.88.1`, `dig`/`curl` dos hostnames e `404` público sem Tailscale);
+- [ ] executar backup Restic→R2 real e rehearsal DR isolado incluindo os PVCs de `ai` (janela com root/host DR);
+- [x] fechamento documental: `docs/ai-services.md`, atualização de `docs/current-state.md`, `docs/roadmap.md`, `docs/agent-guide.md`, targets `make ai-validate`/`make ai-status` e checklist de reconstrução.
