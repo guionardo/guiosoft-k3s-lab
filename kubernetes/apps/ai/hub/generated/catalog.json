@@ -196,10 +196,15 @@
         {
           "title": "OpenCode MCP (firecrawl-mcp, LAN)",
           "language": "json",
-          "code": "{\n  \"mcp\": {\n    \"servers\": {\n      \"firecrawl\": {\n        \"type\": \"local\",\n        \"command\": [\"npx\", \"-y\", \"firecrawl-mcp\"],\n        \"enabled\": true,\n        \"environment\": {\n          \"FIRECRAWL_API_URL\": \"http://firecrawl.guiosoft.info\"\n        }\n      }\n    }\n  }\n}\n"
+          "code": "{\n  \"mcp\": {\n    \"servers\": {\n      \"firecrawl\": {\n        \"type\": \"local\",\n        \"command\": [\"/Users/guionardo/.local/bin/firecrawl-mcp\"],\n        \"enabled\": true,\n        \"environment\": {\n          \"FIRECRAWL_API_URL\": \"http://firecrawl.guiosoft.info\"\n        }\n      }\n    }\n  }\n}\n"
         }
       ],
-      "prompts": [],
+      "prompts": [
+        {
+          "title": "Configurar o Firecrawl MCP no OpenCode",
+          "prompt": "Configure este agente (OpenCode) para usar o Firecrawl MCP apontando para a instância self-hosted no K3s.\n\nDados do serviço:\n- API Firecrawl na LAN: http://firecrawl.guiosoft.info (sem API key; USE_DB_AUTHENTICATION=false)\n- Health check: GET http://firecrawl.guiosoft.info/ retorna 200 com {\"message\":\"Firecrawl API\"}\n- Endpoint de scrape: POST http://firecrawl.guiosoft.info/v1/scrape\n- Pacote MCP: firecrawl-mcp@3.43.1 (requer Node >= 22)\n\nTarefas:\n1. Instale o pacote de forma fixa, sem usar npx em runtime: npm install -g firecrawl-mcp@3.43.1. Use o binário instalado (por exemplo /Users/guionardo/.local/bin/firecrawl-mcp ou o caminho retornado por npm prefix -g/bin) no comando do MCP; não use npx em runtime, pois o cache do npx colide entre sessões concorrentes.\n2. Leia a configuração atual do OpenCode e preserve os servidores MCP existentes. Registre o servidor \"firecrawl\" com type \"local\", command [\"<caminho absoluto do firecrawl-mcp>\"], enabled true e environment {\"FIRECRAWL_API_URL\": \"http://firecrawl.guiosoft.info\"}. Não defina FIRECRAWL_API_KEY.\n3. Verifique que a instância é a do K3s e não a nuvem: o processo deve ter FIRECRAWL_API_URL=http://firecrawl.guiosoft.info, e as chamadas MCP devem aparecer nos logs do pod firecrawl-api no namespace firecrawl.\n4. Valide com uma chamada MCP de scrape (por exemplo firecrawl_scrape em https://example.com/ com formats [\"markdown\"]); espere conteúdo markdown retornado pela API local.\n5. Reinicie a sessão do OpenCode depois de alterar a configuração para recarregar o MCP.\n\nNão configure chaves no repositório nem troque a URL para um serviço externo.\n"
+        }
+      ],
       "dashboard": null,
       "probe_job": "ai-firecrawl"
     }

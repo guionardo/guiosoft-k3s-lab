@@ -223,7 +223,7 @@ services:
               "servers": {
                 "firecrawl": {
                   "type": "local",
-                  "command": ["npx", "-y", "firecrawl-mcp"],
+                  "command": ["/Users/guionardo/.local/bin/firecrawl-mcp"],
                   "enabled": true,
                   "environment": {
                     "FIRECRAWL_API_URL": "http://firecrawl.guiosoft.info"
@@ -232,5 +232,24 @@ services:
               }
             }
           }
+    prompts:
+      - title: "Configurar o Firecrawl MCP no OpenCode"
+        prompt: |
+          Configure este agente (OpenCode) para usar o Firecrawl MCP apontando para a instância self-hosted no K3s.
+
+          Dados do serviço:
+          - API Firecrawl na LAN: http://firecrawl.guiosoft.info (sem API key; USE_DB_AUTHENTICATION=false)
+          - Health check: GET http://firecrawl.guiosoft.info/ retorna 200 com {"message":"Firecrawl API"}
+          - Endpoint de scrape: POST http://firecrawl.guiosoft.info/v1/scrape
+          - Pacote MCP: firecrawl-mcp@3.43.1 (requer Node >= 22)
+
+          Tarefas:
+          1. Instale o pacote de forma fixa, sem usar npx em runtime: npm install -g firecrawl-mcp@3.43.1. Use o binário instalado (por exemplo /Users/guionardo/.local/bin/firecrawl-mcp ou o caminho retornado por npm prefix -g/bin) no comando do MCP; não use npx em runtime, pois o cache do npx colide entre sessões concorrentes.
+          2. Leia a configuração atual do OpenCode e preserve os servidores MCP existentes. Registre o servidor "firecrawl" com type "local", command ["<caminho absoluto do firecrawl-mcp>"], enabled true e environment {"FIRECRAWL_API_URL": "http://firecrawl.guiosoft.info"}. Não defina FIRECRAWL_API_KEY.
+          3. Verifique que a instância é a do K3s e não a nuvem: o processo deve ter FIRECRAWL_API_URL=http://firecrawl.guiosoft.info, e as chamadas MCP devem aparecer nos logs do pod firecrawl-api no namespace firecrawl.
+          4. Valide com uma chamada MCP de scrape (por exemplo firecrawl_scrape em https://example.com/ com formats ["markdown"]); espere conteúdo markdown retornado pela API local.
+          5. Reinicie a sessão do OpenCode depois de alterar a configuração para recarregar o MCP.
+
+          Não configure chaves no repositório nem troque a URL para um serviço externo.
     dashboard: null
     probe_job: ai-firecrawl
