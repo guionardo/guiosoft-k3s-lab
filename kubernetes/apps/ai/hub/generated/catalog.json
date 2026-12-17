@@ -38,6 +38,7 @@
           "code": "curl -fsS https://hub.guiosoft.info/catalog.json | jq '.services[].id'\n"
         }
       ],
+      "prompts": [],
       "dashboard": null,
       "probe_job": "ai-hub"
     },
@@ -72,6 +73,11 @@
           "name": "Health check",
           "url": "https://router.guiosoft.info/healthz",
           "description": "Retorna 200 quando o servidor está pronto (usado pelo probe)."
+        },
+        {
+          "name": "MCP Streamable HTTP",
+          "url": "https://router.guiosoft.info/api/mcp/stream",
+          "description": "Endpoint MCP do OmniRoute (Streamable HTTP; requer Bearer e MCP habilitado no servidor)."
         }
       ],
       "examples": [
@@ -84,6 +90,16 @@
           "title": "Chat completion (LAN, modelo free do OpenRouter)",
           "language": "shell",
           "code": "curl -fsS https://router.guiosoft.info/v1/chat/completions \\\n  -H \"Authorization: Bearer $OMNIROUTE_API_KEY\" \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"model\":\"openrouter/openrouter/free\",\"messages\":[{\"role\":\"user\",\"content\":\"ping\"}]}'\n"
+        }
+      ],
+      "prompts": [
+        {
+          "title": "Configurar o OmniRoute como provedor OpenAI-compatible",
+          "prompt": "Configure este agente para usar o OmniRoute como provedor de modelos OpenAI-compatible na LAN.\n\nDados do serviço:\n- Base URL: https://router.guiosoft.info/v1\n- Autenticação: Authorization: Bearer $OMNIROUTE_API_KEY\n- Health check: https://router.guiosoft.info/healthz\n- Modelos: consulte GET https://router.guiosoft.info/v1/models com a chave; para um teste rápido use openrouter/openrouter/free.\n\nTarefas:\n1. Leia a configuração atual do agente e preserve as opções existentes.\n2. Registre o OmniRoute como provider OpenAI-compatible com a Base URL acima. No Codex CLI, use [model_providers.omniroute] com base_url = \"https://router.guiosoft.info/v1\", env_key = \"OMNIROUTE_API_KEY\", requires_openai_auth = false e wire_api = \"responses\"; não escreva a chave no arquivo.\n3. Garanta que a chave venha da variável de ambiente OMNIROUTE_API_KEY e nunca seja gravada em arquivos versionados, logs ou no portal.\n4. Valide com GET /v1/models (espera 200) e um POST /v1/chat/completions simples (espera 200 com choices).\n5. Se desejar usar o OmniRoute como modelo padrão, selecione um modelo retornado por /v1/models; caso contrário apenas deixe o provider configurado e informe como testar.\n\nNão peça a chave no chat e não altere o OmniRoute.\n"
+        },
+        {
+          "title": "Configurar o OmniRoute MCP via Streamable HTTP",
+          "prompt": "Configure este agente para usar o servidor MCP do OmniRoute via Streamable HTTP.\n\nDados do serviço:\n- Endpoint MCP: https://router.guiosoft.info/api/mcp/stream\n- Autenticação: Authorization: Bearer $OMNIROUTE_API_KEY\n- Transporte: Streamable HTTP (JSON-RPC 2.0 com text/event-stream)\n- Atenção: https://router.guiosoft.info/v1 é a API OpenAI-compatible de modelos, não é MCP.\n\nTarefas:\n1. Leia a configuração MCP atual do cliente e preserve os servidores existentes.\n2. Adicione ou atualize o servidor \"OmniRoute\" com a URL acima. No Codex CLI, use [mcp_servers.OmniRoute] url = \"https://router.guiosoft.info/api/mcp/stream\" e bearer_token_env_var = \"OMNIROUTE_API_KEY\". Em clientes com headers, envie Authorization: Bearer <chave vinda do ambiente>.\n3. Use a variável de ambiente OMNIROUTE_API_KEY; nunca grave a chave em arquivos do repositório nem a exponha em logs.\n4. Valide o handshake MCP: initialize e tools/list devem responder com sucesso (as ferramentas se chamam omniroute_*).\n5. Se o cliente mantiver conexões MCP em cache, reinicie a sessão para recarregar a configuração.\n\nNão troque o endpoint para /v1 e não desabilite a autenticação.\n"
         }
       ],
       "dashboard": "https://router.guiosoft.info/",
@@ -144,6 +160,7 @@
           "code": "curl -fsS -X POST https://memory.guiosoft.info/mcp \\\n  -H \"Authorization: Bearer $MEMORY_API_KEY\" \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}'\n"
         }
       ],
+      "prompts": [],
       "dashboard": "https://memory.guiosoft.info/",
       "probe_job": "ai-memory"
     },
@@ -182,6 +199,7 @@
           "code": "{\n  \"mcp\": {\n    \"servers\": {\n      \"firecrawl\": {\n        \"type\": \"local\",\n        \"command\": [\"npx\", \"-y\", \"firecrawl-mcp\"],\n        \"enabled\": true,\n        \"environment\": {\n          \"FIRECRAWL_API_URL\": \"http://firecrawl.guiosoft.info\"\n        }\n      }\n    }\n  }\n}\n"
         }
       ],
+      "prompts": [],
       "dashboard": null,
       "probe_job": "ai-firecrawl"
     }

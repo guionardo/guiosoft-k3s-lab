@@ -132,6 +132,26 @@ def validate_and_normalize(doc):
                 }
             )
 
+        prompts = svc.get("prompts", [])
+        norm_prompts = []
+        if not isinstance(prompts, list):
+            errors.append(f"{where}.prompts must be a list")
+            prompts = []
+        for j, prompt in enumerate(prompts):
+            pwhere = f"{where}.prompts[{j}]"
+            if not isinstance(prompt, dict):
+                errors.append(f"{pwhere} must be a mapping")
+                continue
+            for field in ("title", "prompt"):
+                if not isinstance(prompt.get(field), str) or not prompt[field].strip():
+                    errors.append(f"{pwhere}.{field} must be a non-empty string")
+            norm_prompts.append(
+                {
+                    "title": prompt.get("title", ""),
+                    "prompt": prompt.get("prompt", "").rstrip() + "\n",
+                }
+            )
+
         dashboard = svc.get("dashboard")
         if dashboard is not None and not isinstance(dashboard, str):
             errors.append(f"{where}.dashboard must be a string or null")
@@ -151,6 +171,7 @@ def validate_and_normalize(doc):
                          "note": auth.get("note", "").strip() if isinstance(auth, dict) else ""},
                 "endpoints": norm_endpoints,
                 "examples": norm_examples,
+                "prompts": norm_prompts,
                 "dashboard": dashboard,
                 "probe_job": probe_job,
             }
@@ -186,6 +207,14 @@ def render_html(catalog):
             f'<pre><code class="language-{esc(ex["language"])}">{esc(ex["code"])}</code></pre>'
             for ex in svc["examples"]
         )
+        prompt_blocks = "".join(
+            f'<h4>{esc(p["title"])}</h4>\n'
+            f'<pre><code class="language-text">{esc(p["prompt"])}</code></pre>'
+            for p in svc.get("prompts", [])
+        )
+        prompts_section = (
+            f"<h3>Prompts para agentes</h3>\n{prompt_blocks}" if prompt_blocks else ""
+        )
         dashboard = (
             f'<p class="dashboard"><a href="{esc(svc["dashboard"])}">Dashboard</a></p>'
             if svc["dashboard"]
@@ -207,6 +236,7 @@ def render_html(catalog):
     <h3>Endpoints</h3>
     <ul class="endpoints">{endpoints}</ul>
     {examples}
+    {prompts_section}
     {dashboard}
   </section>"""
         )
@@ -234,6 +264,7 @@ def render_html(catalog):
   .service-head {{ display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }}
   .service h2 {{ margin: 0; font-size: 1.35rem; }}
   .service h3 {{ margin: 1.3rem 0 .4rem; font-size: .95rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }}
+  .service h4 {{ margin: 1rem 0 .35rem; font-size: .92rem; }}
   .summary {{ margin: .6rem 0 1rem; }}
   .facts {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: .7rem 1.2rem; margin: 0; }}
   .facts div {{ min-width: 0; }}
@@ -297,7 +328,8 @@ def build_catalog(catalog, out_dir):
     out_dir.mkdir(parents=True, exist_ok=True)
     catalog_json = json.dumps(catalog, ensure_ascii=False, indent=2) + "\n"
     (out_dir / "catalog.json").write_text(catalog_json, encoding="utf-8")
-    (out_dir / "index.html").write_text(render_html(catalog), encoding="utf-8")
+    html = "\n".join(line.rstrip() for line in render_html(catalog).splitlines()) + "\n"
+    (out_dir / "index.html").write_text(html, encoding="utf-8")
     return out_dir
 
 

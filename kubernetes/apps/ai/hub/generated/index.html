@@ -21,6 +21,7 @@
   .service-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
   .service h2 { margin: 0; font-size: 1.35rem; }
   .service h3 { margin: 1.3rem 0 .4rem; font-size: .95rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  .service h4 { margin: 1rem 0 .35rem; font-size: .92rem; }
   .summary { margin: .6rem 0 1rem; }
   .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: .7rem 1.2rem; margin: 0; }
   .facts div { min-width: 0; }
@@ -59,7 +60,8 @@
     <h3>Ler o catálogo</h3>
 <pre><code class="language-shell">curl -fsS https://hub.guiosoft.info/catalog.json | jq &#x27;.services[].id&#x27;
 </code></pre>
-    
+
+
   </section>
   <section class="service" id="service-router">
     <div class="service-head">
@@ -74,7 +76,7 @@
       <div><dt>Credencial</dt><dd>Credencial obrigatória — API key por consumidor, emitida manualmente pelo admin (REQUIRE_API_KEY=true). O dashboard tem login próprio de admin. Peça sua chave ao admin; nunca coloque chaves no portal.</dd></div>
     </dl>
     <h3>Endpoints</h3>
-    <ul class="endpoints"><li><a href="https://router.guiosoft.info/v1">API OpenAI-compatible</a> <code>https://router.guiosoft.info/v1</code> — Base para /v1/models e /v1/chat/completions.</li><li><a href="https://router.guiosoft.info/v1/models">Lista de modelos</a> <code>https://router.guiosoft.info/v1/models</code> — Requer API key; retorna o catálogo no formato OpenAI.</li><li><a href="https://router.guiosoft.info/">Dashboard</a> <code>https://router.guiosoft.info/</code> — Interface de administração (login de admin).</li><li><a href="https://router.guiosoft.info/healthz">Health check</a> <code>https://router.guiosoft.info/healthz</code> — Retorna 200 quando o servidor está pronto (usado pelo probe).</li></ul>
+    <ul class="endpoints"><li><a href="https://router.guiosoft.info/v1">API OpenAI-compatible</a> <code>https://router.guiosoft.info/v1</code> — Base para /v1/models e /v1/chat/completions.</li><li><a href="https://router.guiosoft.info/v1/models">Lista de modelos</a> <code>https://router.guiosoft.info/v1/models</code> — Requer API key; retorna o catálogo no formato OpenAI.</li><li><a href="https://router.guiosoft.info/">Dashboard</a> <code>https://router.guiosoft.info/</code> — Interface de administração (login de admin).</li><li><a href="https://router.guiosoft.info/healthz">Health check</a> <code>https://router.guiosoft.info/healthz</code> — Retorna 200 quando o servidor está pronto (usado pelo probe).</li><li><a href="https://router.guiosoft.info/api/mcp/stream">MCP Streamable HTTP</a> <code>https://router.guiosoft.info/api/mcp/stream</code> — Endpoint MCP do OmniRoute (Streamable HTTP; requer Bearer e MCP habilitado no servidor).</li></ul>
     <h3>Listar modelos (LAN)</h3>
 <pre><code class="language-shell">curl -fsS https://router.guiosoft.info/v1/models \
   -H &quot;Authorization: Bearer $OMNIROUTE_API_KEY&quot;
@@ -83,6 +85,42 @@
   -H &quot;Authorization: Bearer $OMNIROUTE_API_KEY&quot; \
   -H &#x27;Content-Type: application/json&#x27; \
   -d &#x27;{&quot;model&quot;:&quot;openrouter/openrouter/free&quot;,&quot;messages&quot;:[{&quot;role&quot;:&quot;user&quot;,&quot;content&quot;:&quot;ping&quot;}]}&#x27;
+</code></pre>
+    <h3>Prompts para agentes</h3>
+<h4>Configurar o OmniRoute como provedor OpenAI-compatible</h4>
+<pre><code class="language-text">Configure este agente para usar o OmniRoute como provedor de modelos OpenAI-compatible na LAN.
+
+Dados do serviço:
+- Base URL: https://router.guiosoft.info/v1
+- Autenticação: Authorization: Bearer $OMNIROUTE_API_KEY
+- Health check: https://router.guiosoft.info/healthz
+- Modelos: consulte GET https://router.guiosoft.info/v1/models com a chave; para um teste rápido use openrouter/openrouter/free.
+
+Tarefas:
+1. Leia a configuração atual do agente e preserve as opções existentes.
+2. Registre o OmniRoute como provider OpenAI-compatible com a Base URL acima. No Codex CLI, use [model_providers.omniroute] com base_url = &quot;https://router.guiosoft.info/v1&quot;, env_key = &quot;OMNIROUTE_API_KEY&quot;, requires_openai_auth = false e wire_api = &quot;responses&quot;; não escreva a chave no arquivo.
+3. Garanta que a chave venha da variável de ambiente OMNIROUTE_API_KEY e nunca seja gravada em arquivos versionados, logs ou no portal.
+4. Valide com GET /v1/models (espera 200) e um POST /v1/chat/completions simples (espera 200 com choices).
+5. Se desejar usar o OmniRoute como modelo padrão, selecione um modelo retornado por /v1/models; caso contrário apenas deixe o provider configurado e informe como testar.
+
+Não peça a chave no chat e não altere o OmniRoute.
+</code></pre><h4>Configurar o OmniRoute MCP via Streamable HTTP</h4>
+<pre><code class="language-text">Configure este agente para usar o servidor MCP do OmniRoute via Streamable HTTP.
+
+Dados do serviço:
+- Endpoint MCP: https://router.guiosoft.info/api/mcp/stream
+- Autenticação: Authorization: Bearer $OMNIROUTE_API_KEY
+- Transporte: Streamable HTTP (JSON-RPC 2.0 com text/event-stream)
+- Atenção: https://router.guiosoft.info/v1 é a API OpenAI-compatible de modelos, não é MCP.
+
+Tarefas:
+1. Leia a configuração MCP atual do cliente e preserve os servidores existentes.
+2. Adicione ou atualize o servidor &quot;OmniRoute&quot; com a URL acima. No Codex CLI, use [mcp_servers.OmniRoute] url = &quot;https://router.guiosoft.info/api/mcp/stream&quot; e bearer_token_env_var = &quot;OMNIROUTE_API_KEY&quot;. Em clientes com headers, envie Authorization: Bearer &lt;chave vinda do ambiente&gt;.
+3. Use a variável de ambiente OMNIROUTE_API_KEY; nunca grave a chave em arquivos do repositório nem a exponha em logs.
+4. Valide o handshake MCP: initialize e tools/list devem responder com sucesso (as ferramentas se chamam omniroute_*).
+5. Se o cliente mantiver conexões MCP em cache, reinicie a sessão para recarregar a configuração.
+
+Não troque o endpoint para /v1 e não desabilite a autenticação.
 </code></pre>
     <p class="dashboard"><a href="https://router.guiosoft.info/">Dashboard</a></p>
   </section>
@@ -131,6 +169,7 @@
   -H &#x27;Content-Type: application/json&#x27; \
   -d &#x27;{&quot;jsonrpc&quot;:&quot;2.0&quot;,&quot;id&quot;:1,&quot;method&quot;:&quot;tools/list&quot;}&#x27;
 </code></pre>
+
     <p class="dashboard"><a href="https://memory.guiosoft.info/">Dashboard</a></p>
   </section>
   <section class="service" id="service-firecrawl">
@@ -167,7 +206,8 @@
   }
 }
 </code></pre>
-    
+
+
   </section>
 </main>
 <footer>Gerado a partir de <code>catalog.yaml</code> no repositório; sem segredos e sem entrada de runtime.</footer>
