@@ -242,8 +242,12 @@ class TailscalePhase6Tests(unittest.TestCase):
         self.assertIn("TAILSCALE_AUTH_KEY", defaults["tailscale_auth_key"])
         tasks = (ROOT / "ansible/roles/tailscale/tasks/main.yml").read_text(encoding="utf-8")
         self.assertIn("--advertise-routes=' ~ tailscale_advertise_routes", tasks)
-        self.assertIn("--auth-key=' ~ tailscale_auth_key", tasks)
+        self.assertIn("--auth-key=file:/root/.tailscale-authkey", tasks)
+        self.assertIn("dest: /root/.tailscale-authkey", tasks)
+        self.assertIn("state: absent", tasks)
         self.assertIn("no_log: true", tasks)
+        self.assertIn("| replace(tailscale_auth_key, '<redacted>')", tasks)
+        self.assertIn("if (tailscale_auth_key | default('') | length > 0)", tasks)
         self.assertIn("argv: [tailscale, debug, prefs]", tasks)
         playbook = builder.load_yaml(ROOT / "ansible/playbooks/tailscale.yml")
         roles = [entry["role"] if isinstance(entry, dict) else entry for entry in playbook[0]["roles"]]
