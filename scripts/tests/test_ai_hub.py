@@ -107,6 +107,17 @@ class GeneratorTests(unittest.TestCase):
             "memory catalog should expose the MCP endpoint",
         )
         self.assertEqual(by_id["firecrawl"]["probe_job"], "ai-firecrawl")
+        firecrawl_prompts = by_id["firecrawl"].get("prompts", [])
+        self.assertGreaterEqual(len(firecrawl_prompts), 1)
+        firecrawl_prompt = "\n".join(item["prompt"] for item in firecrawl_prompts)
+        self.assertIn("FIRECRAWL_API_URL", firecrawl_prompt)
+        self.assertIn("http://firecrawl.guiosoft.info", firecrawl_prompt)
+        self.assertIn("firecrawl-mcp@3.43.1", firecrawl_prompt)
+        self.assertNotIn("npx -y firecrawl-mcp", firecrawl_prompt)
+        self.assertFalse(
+            any("npx" in ex["code"] for ex in by_id["firecrawl"]["examples"]),
+            "firecrawl examples should not use the old npx setup",
+        )
         router_prompts = by_id["router"].get("prompts", [])
         self.assertGreaterEqual(len(router_prompts), 2)
         prompt_text = "\n".join(item["prompt"] for item in router_prompts)
