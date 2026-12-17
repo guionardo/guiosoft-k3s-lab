@@ -20,6 +20,7 @@ O MikroTik foi inspecionado e possui somente a regra padrão de `srcnat masquera
 | Avahi/mDNS | 5353/UDP | LAN multicast, mantido por enquanto |
 | DHCP client | 68/UDP, 546/UDP | infraestrutura de rede |
 | cloudflared QUIC | UDP efêmero | saída |
+| Tailscale subnet router (`tailscale0`) | 22, 80, 443, 6443/TCP | tailnet `100.64.0.0/10` via rota `192.168.88.0/24` aprovada |
 | Traefik/ServiceLB | 80/443 | LAN/K3s; publicação externa ocorre pelo Tunnel |
 
 Listeners exclusivamente em loopback permanecem fora da exposição LAN direta.
@@ -53,6 +54,7 @@ ct state invalid                         drop
 ICMP / ICMPv6                            accept
 DHCP replies na enp2s0                   accept
 192.168.88.0/24 -> TCP 22,80,443,6443    accept
+tailscale0 + 100.64.0.0/10 -> TCP 22,80,443,6443 accept
 mDNS multicast -> UDP 5353               accept
 cni0                                     accept
 flannel.1                                accept

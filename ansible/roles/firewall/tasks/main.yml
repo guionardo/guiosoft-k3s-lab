@@ -4,6 +4,8 @@
     that:
       - firewall_lan_interface | length > 0
       - firewall_lan_cidr | length > 0
+      - firewall_tailscale_interface | length > 0
+      - firewall_tailscale_cidr | length > 0
       - 22 in firewall_lan_tcp_ports
       - firewall_rollback_seconds | int >= 60
     fail_msg: "Firewall inputs are incomplete; SSH and a rollback window must remain available before enforcement."

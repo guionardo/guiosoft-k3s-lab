@@ -125,6 +125,78 @@ Por isso:
 - Cloudflare Access permanece uma opção para serviços que realmente precisem ser públicos e autenticados;
 - manter inventário dos hostnames publicados.
 
+Os serviços do namespace `ai` (`hub.guiosoft.info`, `router.guiosoft.info` e `memory.guiosoft.info`) seguem esse padrão LAN-only: split-DNS no MikroTik aponta para `192.168.88.9`, o Tunnel tem regra explícita `http_status:404` antes do wildcard e o acesso remoto é feito somente pelo Tailscale.
+
+## Acesso externo via Tailscale (subnet router)
+
+O host `guiosoft-info` atua como subnet router do Tailscale para expor os serviços LAN-only a dispositivos do tailnet sem publicar nada na Internet:
+
+```text
+Cliente no tailnet (Mac ou agente)
+  -> Split DNS guiosoft.info -> 192.168.88.1 (MikroTik)
+  -> rota aprovada 192.168.88.0/24
+  -> host guiosoft-info / interface tailscale0
+  -> Traefik/Ingress do K3s em 192.168.88.9
+```
+
+O MikroTik permanece intocado e continua sendo o DNS autoritativo da LAN. O Tailscale apenas transporta a rota `192.168.88.0/24` e o Split DNS para clientes do tailnet. Sem Tailscale, o Cloudflare continua respondendo `404` para os hostnames privados.
+
+### Papel Ansible e configuração do host
+
+O role `tailscale` instala o pacote pelo repositório oficial do Debian, habilita `tailscaled` e executa `tailscale up --advertise-routes=192.168.88.0/24`. A auth key é fornecida em runtime por variável de ambiente (`TAILSCALE_AUTH_KEY`) ou `-e tailscale_auth_key=...`; nunca é versionada no Git.
+
+No host:
+
+```bash
+export TAILSCALE_AUTH_KEY='tskey-auth-...'  # auth key expirável, fora do Git
+make tailscale
+make preflight
+make tailscale-status
+```
+
+Para rebuild, criar uma nova auth key expirável no admin console do Tailscale; a identidade do dispositivo fica no host (fora do repositório) e não deve ser copiada para o Git.
+
+### Aprovação manual no tailnet
+
+Depois que o host sobe como subnet router:
+
+1. No admin console do Tailscale, em **Machines**, selecionar `guiosoft-info`, abrir **Edit route settings** e aprovar `192.168.88.0/24`.
+2. Em **DNS -> Nameservers**, adicionar um nameserver customizado `192.168.88.1` com **Restrict to domain** `guiosoft.info` (Split DNS). Manter o DNS global do tailnet como está.
+3. Garantir que os clientes externos usem o DNS do Tailscale (`--accept-dns=true`, padrão) para receber o Split DNS.
+4. Criar auth keys expiráveis e ACLs específicas para agentes externos; nunca colocar auth keys, chaves de dispositivo ou kubeconfig no portal ou no Git.
+
+### Firewall do host
+
+A tabela `inet guiosoft_host` libera, na interface `tailscale0`, tráfego originado do range CGNAT do Tailscale (`100.64.0.0/10`) para as mesmas portas administrativas da LAN: TCP `22`, `80`, `443` e `6443`. O restante continua com default-drop na chain `INPUT`. Alterações no template do firewall seguem o procedimento protegido de trial/rollback descrito em `docs/firewall.md`.
+
+### Validação
+
+Em um cliente fora da LAN com Tailscale ativo:
+
+```bash
+dig +short hub.guiosoft.info
+dig +short router.guiosoft.info
+dig +short memory.guiosoft.info
+
+curl -I https://hub.guiosoft.info/
+curl -I https://router.guiosoft.info/
+curl -I https://memory.guiosoft.info/
+curl -I http://firecrawl.guiosoft.info/
+```
+
+Os hostnames devem resolver para `192.168.88.9` e responder via Traefik/Ingress. Em uma máquina fora da LAN sem Tailscale (ou consultando o DNS público `1.1.1.1`), os mesmos hostnames continuam retornando `404` pelo Cloudflare.
+
+### Rollback
+
+Para interromper o acesso externo sem desinstalar o K3s:
+
+- no admin console, remover a aprovação da rota `192.168.88.0/24` (e o Split DNS se desejado);
+- no host, parar o anúncio com `sudo tailscale set --advertise-routes=` ou `sudo tailscale down`;
+- se necessário, remover o dispositivo do tailnet no admin console;
+- reverter o template do firewall e recarregar a policy pelo procedimento de `docs/firewall.md`.
+
+A auth key usada no provisionamento pode ser revogada no admin console após o host estar autenticado.
+
 ## Rollback do connector
 
 Durante a janela de observação pós-migração, o runtime antigo do host permanece instalado. Se os connectors Kubernetes apresentarem falha que não possa ser corrigida imediatamente:

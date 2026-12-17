@@ -18,6 +18,9 @@ table inet {{ firewall_table_name }} {
     # Administrative LAN services: SSH, Traefik and Kubernetes API.
     iifname "{{ firewall_lan_interface }}" ip saddr {{ firewall_lan_cidr }} tcp dport { {{ firewall_lan_tcp_ports | join(', ') }} } accept
 
+    # Tailnet clients reaching this host through the advertised LAN subnet route.
+    iifname "{{ firewall_tailscale_interface }}" ip saddr {{ firewall_tailscale_cidr }} tcp dport { {{ firewall_lan_tcp_ports | join(', ') }} } accept
+
 {% if firewall_allow_mdns %}
     # Temporary LAN multicast exception while Avahi remains part of the host.
     iifname "{{ firewall_lan_interface }}" ip daddr 224.0.0.251 udp dport 5353 accept
