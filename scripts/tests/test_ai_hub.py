@@ -44,7 +44,14 @@ class GeneratorTests(unittest.TestCase):
         }
 
     def test_render_escapes_catalog_values(self):
-        catalog = builder.validate_and_normalize(self.sample_doc())
+        doc = self.sample_doc()
+        doc["services"][0]["prompts"] = [
+            {
+                "title": "Prompt <b>",
+                "prompt": "Configure <agent> com $OMNIROUTE_API_KEY\n",
+            }
+        ]
+        catalog = builder.validate_and_normalize(doc)
         with tempfile.TemporaryDirectory() as tmp:
             builder.build_catalog(catalog, tmp)
             html = (Path(tmp) / "index.html").read_text(encoding="utf-8")
@@ -54,7 +61,21 @@ class GeneratorTests(unittest.TestCase):
         self.assertIn("&lt;script&gt;alert(1)&lt;/script&gt;", html)
         self.assertNotIn("<script>alert(1)</script>", html)
         self.assertIn("curl -sS &lt;url&gt;", html)
+        self.assertIn("Prompts para agentes", html)
+        self.assertIn("Prompt &lt;b&gt;", html)
+        self.assertIn("Configure &lt;agent&gt; com $OMNIROUTE_API_KEY", html)
         self.assertEqual(data["services"][0]["probe_job"], "svc-probe")
+        self.assertEqual(data["services"][0]["prompts"][0]["title"], "Prompt <b>")
+
+    def test_validation_rejects_malformed_prompts(self):
+        doc = self.sample_doc()
+        doc["services"][0]["prompts"] = [{"title": "sem texto"}]
+        with self.assertRaises(ValueError):
+            builder.validate_and_normalize(doc)
+        doc = self.sample_doc()
+        doc["services"][0]["prompts"] = "not a list"
+        with self.assertRaises(ValueError):
+            builder.validate_and_normalize(doc)
 
     def test_validation_rejects_duplicate_or_bad_id(self):
         doc = self.sample_doc()
@@ -86,6 +107,12 @@ class GeneratorTests(unittest.TestCase):
             "memory catalog should expose the MCP endpoint",
         )
         self.assertEqual(by_id["firecrawl"]["probe_job"], "ai-firecrawl")
+        router_prompts = by_id["router"].get("prompts", [])
+        self.assertGreaterEqual(len(router_prompts), 2)
+        prompt_text = "\n".join(item["prompt"] for item in router_prompts)
+        self.assertIn("https://router.guiosoft.info/v1", prompt_text)
+        self.assertIn("https://router.guiosoft.info/api/mcp/stream", prompt_text)
+        self.assertIn("OMNIROUTE_API_KEY", prompt_text)
         self.assertTrue(
             any("FIRECRAWL_API_URL" in ex["code"] for ex in by_id["firecrawl"]["examples"]),
             "firecrawl catalog should include an OpenCode/MCP configuration example",
