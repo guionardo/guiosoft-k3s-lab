@@ -106,6 +106,16 @@ class GeneratorTests(unittest.TestCase):
             any("memory.guiosoft.info/mcp" in ep["url"] for ep in by_id["memory"]["endpoints"]),
             "memory catalog should expose the MCP endpoint",
         )
+        memory_prompts = by_id["memory"].get("prompts", [])
+        self.assertGreaterEqual(len(memory_prompts), 1)
+        memory_prompt = "\n".join(item["prompt"] for item in memory_prompts)
+        self.assertIn("https://memory.guiosoft.info/mcp", memory_prompt)
+        self.assertIn("MEMORY_API_KEY", memory_prompt)
+        self.assertIn("{env:MEMORY_API_KEY}", memory_prompt)
+        self.assertFalse(
+            any("<MEMORY_API_KEY>" in ex["code"] for ex in by_id["memory"]["examples"]),
+            "memory examples should use env interpolation instead of a literal placeholder",
+        )
         self.assertEqual(by_id["firecrawl"]["probe_job"], "ai-firecrawl")
         firecrawl_prompts = by_id["firecrawl"].get("prompts", [])
         self.assertGreaterEqual(len(firecrawl_prompts), 1)
