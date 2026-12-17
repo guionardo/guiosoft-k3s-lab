@@ -111,6 +111,7 @@
       [Service]
       Type=oneshot
       Environment=K3S_DATA_DIR={{ k3s_data_dir }}
+      Environment=HOME=/root
       Environment=K3S_BACKUP_DIR={{ k3s_backup_dir }}
       Environment=K3S_BACKUP_KEEP={{ k3s_backup_keep }}
       Environment=RESTIC_CONFIG_DIR={{ restic_r2_config_dir }}
@@ -160,6 +161,7 @@
 
       [Service]
       Type=oneshot
+      Environment=HOME=/root
       Environment=GUIOSOFT_K3S_REPO_ROOT=/usr/local/lib/guiosoft-k3s-backup
       Environment=RESTIC_CONFIG_DIR={{ restic_r2_config_dir }}
       Environment=RESTIC_R2_KEEP_DAILY={{ restic_r2_keep_daily }}

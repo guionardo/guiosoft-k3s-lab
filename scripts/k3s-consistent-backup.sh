@@ -18,6 +18,7 @@ source /etc/k3s-backup/r2.env
 set +a
 export RESTIC_REPOSITORY_FILE=/etc/k3s-backup/restic.repository RESTIC_PASSWORD_FILE=/etc/k3s-backup/restic.password
 echo "Preflighting Cloudflare R2 Restic repository..."
+restic unlock
 restic cat config >/dev/null || die "Restic repository preflight failed"
 restic snapshots --host "$HOST" --json >/dev/null || die "Restic repository is locked or unavailable"
 echo "Restic repository preflight: PASS"
