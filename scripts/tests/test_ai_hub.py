@@ -299,6 +299,48 @@ class TailscalePhase6Tests(unittest.TestCase):
         self.assertIn("- [x] registrar Tailscale e a reversão associada", spec)
 
 
+class Phase7DocsTests(unittest.TestCase):
+    def test_ai_services_runbook_covers_operations_credentials_backup_and_rebuild(self):
+        doc = (ROOT / "docs/ai-services.md").read_text(encoding="utf-8")
+        for token in (
+            "hub.guiosoft.info",
+            "router.guiosoft.info",
+            "memory.guiosoft.info",
+            "firecrawl.guiosoft.info",
+            "OMNIROUTE_API_KEY",
+            "MEMORY_API_KEY",
+            "MCP_API_KEY",
+            "/api/mcp/stream",
+            "/mcp",
+            "memory_store",
+            "STORAGE_ENCRYPTION_KEY",
+            "Adicionar um serviço ao catálogo",
+            "Checklist de reconstrução",
+            "mcpEnabled=true",
+            "make ai-validate",
+            "make ai-status",
+        ):
+            self.assertIn(token, doc, token)
+
+    def test_current_state_roadmap_and_agent_guide_link_ai_runbook(self):
+        for name in ("docs/current-state.md", "docs/roadmap.md", "docs/agent-guide.md"):
+            text = (ROOT / name).read_text(encoding="utf-8")
+            self.assertIn("docs/ai-services.md", text, name)
+        current = (ROOT / "docs/current-state.md").read_text(encoding="utf-8")
+        self.assertIn("hub.guiosoft.info", current)
+        self.assertIn("memory-data", current)
+        self.assertNotIn("- Tailscale removido", current)
+        roadmap = (ROOT / "docs/roadmap.md").read_text(encoding="utf-8")
+        self.assertIn("Fase 13 — Serviços de IA", roadmap)
+        guide = (ROOT / "docs/agent-guide.md").read_text(encoding="utf-8")
+        self.assertIn("Serviços de IA", guide)
+
+    def test_make_targets_include_ai_validate_and_ai_status(self):
+        makefile = (ROOT / "Makefile").read_text(encoding="utf-8")
+        self.assertIn("\nai-validate: ai-hub-validate\n", makefile)
+        self.assertIn("\nai-status:\n", makefile)
+
+
 class StatusTests(unittest.TestCase):
     def test_probe_status_maps_prometheus_payload(self):
         def payload(value):
