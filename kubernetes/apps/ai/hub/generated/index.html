@@ -146,7 +146,7 @@ Não troque o endpoint para /v1 e não desabilite a autenticação.
         &quot;type&quot;: &quot;remote&quot;,
         &quot;url&quot;: &quot;https://memory.guiosoft.info/mcp&quot;,
         &quot;headers&quot;: {
-          &quot;Authorization&quot;: &quot;Bearer &lt;MEMORY_API_KEY&gt;&quot;
+          &quot;Authorization&quot;: &quot;Bearer {env:MEMORY_API_KEY}&quot;
         },
         &quot;enabled&quot;: true
       }
@@ -169,7 +169,27 @@ Não troque o endpoint para /v1 e não desabilite a autenticação.
   -H &#x27;Content-Type: application/json&#x27; \
   -d &#x27;{&quot;jsonrpc&quot;:&quot;2.0&quot;,&quot;id&quot;:1,&quot;method&quot;:&quot;tools/list&quot;}&#x27;
 </code></pre>
+    <h3>Prompts para agentes</h3>
+<h4>Configurar a memória compartilhada via MCP Streamable HTTP</h4>
+<pre><code class="language-text">Configure este agente para usar a memória compartilhada (MCP Memory Service) no K3s.
 
+Dados do serviço:
+- Endpoint MCP Streamable HTTP: https://memory.guiosoft.info/mcp
+- Autenticação: Authorization: Bearer &lt;chave&gt; (ou X-API-Key); a chave vem da variável de ambiente MEMORY_API_KEY, nunca de valor literal no arquivo.
+- Health check: GET https://memory.guiosoft.info/api/health (retorna 200 sem autenticação; usado pelo probe)
+- REST API: https://memory.guiosoft.info/api (ex.: POST /api/memories, POST /api/search)
+- TLS: certificado mkcert na LAN; se o cliente rejeitar o certificado, instale/confie na CA mkcert local em vez de desabilitar a verificação.
+- O serviço não aceita acesso anônimo: sem chave, /mcp e /api retornam 401.
+
+Tarefas:
+1. Leia a configuração atual do agente e preserve todos os servidores MCP e providers existentes.
+2. Registre o servidor MCP &quot;memory&quot; como remoto/Streamable HTTP com a URL https://memory.guiosoft.info/mcp. No OpenCode, use type &quot;remote&quot;, enabled true e headers {&quot;Authorization&quot;: &quot;Bearer {env:MEMORY_API_KEY}&quot;} (interpolação de ambiente), sem escrever a chave no arquivo. Em clientes que usam outros formatos, envie o mesmo header Authorization a partir de MEMORY_API_KEY.
+3. Garanta que MEMORY_API_KEY esteja disponível no ambiente da sessão (por exemplo em ~/.zshenv) e nunca seja commitada, impressa em logs ou colada no portal. Se a variável não existir, peça ao admin para fornecer/provisionar a chave fora do chat.
+4. Valide: GET /api/health deve retornar 200; initialize e tools/list em /mcp com o Bearer devem responder com sucesso; uma chamada sem Authorization deve retornar 401. Faça um round-trip com memory_store e memory_search usando um marcador de teste e remova/limpe o marcador ao final, se a ferramenta permitir.
+5. Reinicie a sessão do agente depois de alterar a configuração para recarregar o MCP.
+
+Não altere o deployment da memória, não desabilite a autenticação e não use http:// ou outro endpoint.
+</code></pre>
     <p class="dashboard"><a href="https://memory.guiosoft.info/">Dashboard</a></p>
   </section>
   <section class="service" id="service-firecrawl">
