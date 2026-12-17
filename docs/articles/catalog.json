@@ -387,6 +387,54 @@
           "ai"
         ]
       }
+    },
+    {
+      "order": 10,
+      "translationKey": "homelab-ai-services",
+      "draft": false,
+      "sources": {
+        "pt": "10-servicos-de-ia-privados-k3s.md",
+        "en": "en/10-private-ai-services-k3s.md",
+        "es": "es/10-servicios-de-ia-privados-k3s.md"
+      },
+      "siteFiles": {
+        "pt": "servicos-de-ia-privados-no-k3s.pt.md",
+        "en": "private-ai-services-on-k3s.en.md",
+        "es": "servicios-de-ia-privados-en-k3s.es.md"
+      },
+      "slugs": {
+        "pt": "servicos-de-ia-privados-no-k3s",
+        "en": "private-ai-services-on-k3s",
+        "es": "servicios-de-ia-privados-en-k3s"
+      },
+      "descriptions": {
+        "pt": "Como montei no K3s um portal de agentes, o OmniRoute e uma memória compartilhada atrás de LAN/Tailscale, com SOPS, probes, alertas e backup/DR — e os ajustes que o caminho exigiu.",
+        "en": "How I built an agent portal, OmniRoute, and shared memory on K3s behind LAN/Tailscale, with SOPS, probes, alerts, and backup/DR — plus the adjustments the path required.",
+        "es": "Cómo construí en K3s un portal de agentes, OmniRoute y una memoria compartida detrás de LAN/Tailscale, con SOPS, sondas, alertas y backup/DR — y los ajustes que exigió el camino."
+      },
+      "tags": {
+        "pt": [
+          "kubernetes",
+          "homelab",
+          "ia",
+          "mcp",
+          "tailscale"
+        ],
+        "en": [
+          "kubernetes",
+          "homelab",
+          "ai",
+          "mcp",
+          "tailscale"
+        ],
+        "es": [
+          "kubernetes",
+          "homelab",
+          "ia",
+          "mcp",
+          "tailscale"
+        ]
+      }
     }
   ]
 }

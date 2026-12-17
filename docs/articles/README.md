@@ -19,6 +19,7 @@ Os artigos estão disponíveis em **Português**, **English** e **Español**. Di
 | 7 | [Do `docker save` ao `docker push`: imagens OCI sem privilégio no nó](07-registry-oci-push.md) | [From `docker save` to `docker push`: OCI images without node privilege](en/07-registry-oci-push.md) | [De `docker save` a `docker push`: imágenes OCI sin privilegios en el nodo](es/07-registry-oci-push.md) |
 | 8 | [Keycloak como broker OIDC: identidade sem acoplar ao provedor](08-keycloak-oidc.md) | [Keycloak as an OIDC broker: identity without coupling to the provider](en/08-keycloak-oidc.md) | [Keycloak como broker OIDC: identidad sin acoplarse al proveedor](es/08-keycloak-oidc.md) |
 | 9 | [Firecrawl self-hosted no K3s: do Docker Compose ao GitOps](09-firecrawl-self-hosted-k3s.md) | [Self-hosted Firecrawl on K3s: from Docker Compose to GitOps](en/09-firecrawl-self-hosted-k3s.md) | [Firecrawl self-hosted en K3s: de Docker Compose a GitOps](es/09-firecrawl-self-hosted-k3s.md) |
+| 10 | [Serviços de IA privados no K3s: portal, roteador e memória para agentes](10-servicos-de-ia-privados-k3s.md) | [Private AI services on K3s: a portal, router, and memory for agents](en/10-private-ai-services-k3s.md) | [Servicios de IA privados en K3s: portal, enrutador y memoria para agentes](es/10-servicios-de-ia-privados-k3s.md) |
 
 ## Linha editorial
 
@@ -36,4 +37,6 @@ descrições, tags e nomes de arquivo de destino.
 Para adicionar uma nova parte à série, crie os três Markdown numerados e inclua
 uma única entrada no catálogo. O validador exige que o conjunto esteja completo
 nos três idiomas. O importador do portal descobre a nova parte pelo catálogo,
-sem exigir alteração em seu código.
+sem exigir alteração em seu código. Uma entrada pode declarar `"draft": true`
+para gerar os três arquivos no portal como rascunhos até a autorização de
+publicação.
