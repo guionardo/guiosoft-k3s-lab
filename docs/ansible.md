@@ -45,7 +45,7 @@ Depois que K3s já estiver instalado, a checagem de 80/443 deixa de bloquear ree
 Instala o Tailscale pelo repositório oficial do Debian e configura o host como subnet router para a rota `192.168.88.0/24`. A auth key expirável é passada em runtime:
 
 ```bash
-export TAILSCALE_AUTH_KEY='tskey-auth-...'
+export TAILSCALE_AUTH_KEY='tskey-auth-...'  # node auth key; não usar tskey-api-
 make tailscale
 make preflight
 make tailscale-status
