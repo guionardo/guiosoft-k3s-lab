@@ -1,5 +1,6 @@
 # Homelab-oriented values for a single-node K3s cluster.
-# Keep the first iteration private: Grafana has no Ingress and is accessed via port-forward.
+# Grafana is LAN-only at grafana.guiosoft.info (split-DNS + mkcert TLS);
+# the Cloudflare Tunnel rule must block the hostname before the wildcard.
 
 crds:
   enabled: true
@@ -64,6 +65,9 @@ prometheus:
 grafana:
   enabled: true
   grafana.ini:
+    server:
+      domain: grafana.guiosoft.info
+      root_url: https://grafana.guiosoft.info/
     plugins:
       # Grafana 13.2 packages Prometheus/Tempo and other data sources as
       # standalone preinstalled plugins. The distroless image keeps the
@@ -73,7 +77,16 @@ grafana:
       # with the Grafana image/Helm release.
       preinstall_auto_update: false
   ingress:
-    enabled: false
+    enabled: true
+    ingressClassName: traefik
+    annotations:
+      traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    hosts:
+      - grafana.guiosoft.info
+    tls:
+      - secretName: grafana-tls
+        hosts:
+          - grafana.guiosoft.info
   persistence:
     enabled: true
     type: sts
