@@ -361,7 +361,21 @@ make observability-grafana-datasources
 
 ## Acesso ao Grafana
 
-Grafana continua sem Ingress. Por padrão:
+O Grafana é acessado na LAN/tailnet por:
+
+```text
+https://grafana.guiosoft.info/
+```
+
+O Ingress usa o entrypoint `websecure` do Traefik e o certificado mkcert do
+Secret `grafana-tls` no namespace `monitoring`. Esse Secret é criado
+manualmente (fora do Git), assim como os certificados dos serviços em `ai`; em
+um rebuild/DR ele precisa ser recriado antes de validar o Ingress. O split-DNS
+no MikroTik aponta `grafana.guiosoft.info` para `192.168.88.9`; o Cloudflare
+Tunnel mantém a regra `grafana.guiosoft.info -> http_status:404` antes do
+wildcard.
+
+O acesso por port-forward continua disponível como alternativa de diagnóstico:
 
 ```bash
 make observability-grafana
@@ -373,7 +387,7 @@ abre somente em:
 http://127.0.0.1:3000
 ```
 
-Para acesso pela LAN administrativa:
+Para acesso pela LAN administrativa via port-forward:
 
 ```bash
 make observability-grafana ADDRESS=192.168.88.9
